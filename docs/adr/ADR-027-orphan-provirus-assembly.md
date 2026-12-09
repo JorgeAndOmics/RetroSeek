@@ -77,3 +77,39 @@ proviruses are older, so their LTRs rarely match it.
 - A new public column (`n_segments`) and a new config field (`orphan_chain_gap`).
 - Not done here: raising LTRharvest's maximum LTR length (backlog 21.2), which would
   move some orphans, such as long-LTR proviruses, into the LTR-flanked tier instead.
+
+## Validation
+
+Two checks with known answers, kept outside the pipeline (no QC table).
+
+**Answer key: LTR-flanked proviruses with their grouping removed.** Each element's
+hits lose their `Parent` and go through `cluster_orphan_hits` and
+`chain_orphan_clusters` at 3 kb, without the element guard (every gap inside an element
+overlaps it). An element whose hits form one chain is recovered; a chain holding hits
+of two elements is a wrong join. Elements with two or more overlap clusters:
+
+| Genome | Elements tested | Recovered as one chain | Wrong joins |
+|---|---|---|---|
+| *Antrozous pallidus* | 673 | 93.0% | 0.11% |
+| *Desmodus rotundus* | 284 | 86.3% | 0% |
+| *Homo sapiens* | 1,781 | 97.1% | 0.04% |
+| *Molossus molossus* | 813 | 93.1% | 0.27% |
+| *Mus musculus* | 2,874 | 95.3% | 0.16% |
+
+At gap 0 no element is recovered and none is wrongly joined, as expected.
+
+**Spike-in: aged proviruses planted in a synthetic genome.** The same run at gap 0
+and gap 3,000, counting catalog loci on each detected insert:
+
+| Planted insert | Detected | Loci per insert, gap 0 (median, mean) | Gap 3,000 | Inserts with a `full` locus, gap 0 | Gap 3,000 |
+|---|---|---|---|---|---|
+| gag-pol-env, no LTRs | 81 | 4, 4.11 | 1, 1.01 | 19 | 70 |
+| gag-pol-env with LTRs | 292 | 5, 4.66 | 1, 1.18 | 65 | 231 |
+| gag-pol | 48 | 3, 2.75 | 1, 1.00 | 1 | 4 |
+| env | 47 | 1, 1.85 | 1, 1.00 | 1 | 3 |
+
+No locus spans two inserts. The inserts lie at least 87 kb apart, so this run cannot
+test joins between neighbouring proviruses; the answer key covers that. The few
+partial inserts with a `full` locus have that locus inside the insert itself (probe
+cross-hits, already seen at gap 0), not joined to a neighbour. Genus calls are
+unchanged or better (0.96 to 0.98 for inserts with LTRs).
