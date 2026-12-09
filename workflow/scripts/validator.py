@@ -15,6 +15,7 @@ import os
 import shutil
 import sys
 import time
+from collections.abc import Mapping
 from pathlib import Path
 
 import pandas as pd
@@ -180,28 +181,24 @@ def gene_list_notes(config: dict[str, object], probes: set[str] | None) -> list[
 
 
 def dfam_filter_notes(
-    chosen: list[stages.Stage], config: dict[str, object]
+    job_counts: Mapping[str, int], config: dict[str, object]
 ) -> list[str]:
     """A note when ranges analysis will run with Dfam off, so no LTR element is filtered.
 
     With Dfam on, elements whose LTR arms are LINE, SINE or DNA repeats leave the LTR
     set before it is built (ADR-026). With it off they stay, and their arms seed the
     solo-LTR search, which then counts every L1 or Alu copy as a solo LTR. The run
-    works either way, so this is a warning and never a stop. It fires for ranges
-    analysis and for the solo stage, where the inflated counts show (ranges analysis
-    may rerun upstream of it without being chosen); one note however many of them
-    are chosen, none otherwise.
+    works either way, so this is a warning and never a stop. It reads the dry run's
+    jobs, not the chosen stages: ranges analysis often reruns upstream of a stage
+    that never names it, and a run that leaves it up to date needs no note.
 
     Args:
-        chosen: The stages this run asks for.
+        job_counts: Jobs per rule from the guard's dry run (`guard.job_counts`).
         config: The loaded configuration; an unset switch counts as off.
     """
-    affected = {"ranges_analysis", "solo_ltr_detector"}
-    if not any(affected & set(stage.targets) for stage in chosen):
+    if "ranges_analysis_setup" not in job_counts:
         return []
-    solo = config.get("solo_ltr")
-    families = solo.get("families") if isinstance(solo, dict) else None
-    if isinstance(families, dict) and families.get("dfam"):
+    if _value_at(config, ("solo_ltr", "families", "dfam")):
         return []
     return [
         "Dfam is off (`solo_ltr.families.dfam`): LTR elements whose arms are LINE, "
@@ -481,8 +478,7 @@ def preflight(chosen: list[stages.Stage]) -> bool:
     that read the curated Pfam subset, the Pfam library itself. Schema problems
     are logged by `yaml_validator`, the others as errors, each check's before the
     next starts. Gene-list notes (a list not set, a name that is no probe) are
-    warnings and do not stop the run. The same goes for the Dfam note (Dfam off,
-    so LTR elements are not filtered).
+    warnings and do not stop the run.
     """
     schema_ok = yaml_validator(
         yaml_schema=str(Path(defaults.PATH_DICT["CONFIG_DIR"]) / "schema.yaml"),
@@ -495,8 +491,6 @@ def preflight(chosen: list[stages.Stage]) -> bool:
     genomes_ok = _report(*ambiguous_genomes(species_db, defaults.SPECIES))
     genes_ok = _report(*gene_list_errors(defaults.config))
     for note in gene_list_notes(defaults.config, probe_names(defaults.PROBE_CSV)):
-        logger.warning(note)
-    for note in dfam_filter_notes(chosen, defaults.config):
         logger.warning(note)
     pfam_ok = _report(_pfam_library_problem(chosen))
     return schema_ok and tools_ok and genomes_ok and genes_ok and pfam_ok

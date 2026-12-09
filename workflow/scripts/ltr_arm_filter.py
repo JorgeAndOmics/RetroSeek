@@ -29,7 +29,6 @@ from __future__ import annotations
 
 import argparse
 import logging
-from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from collections.abc import Iterable, Iterator
 from pathlib import Path
@@ -39,6 +38,7 @@ from bait_builder import ARM_FEATURE, Arm
 from Bio import SeqIO
 from ltr_families import ELEMENT_FEATURE, run_cdhit
 from ltr_family_dfam import best_hits, read_model_classes, run_nhmmer
+from solo_intervals import IntervalIndex
 
 from log import OK, PipelineError, job_logging, run_main
 from tabular import gff3_attributes, gff3_features, write_csv
@@ -62,18 +62,18 @@ UNLABELLED = {"", "unknown"}
 Hit = tuple[str, int, int]  # (sequence, start, end), 1-based, ends inclusive
 
 
-def is_non_ltr(dfam_class: str | None) -> bool:
+def is_non_ltr(dfam_class: str) -> bool:
     """True for a class that is a repeat but not an LTR: LINE, SINE, DNA, satellite...
 
     Every class starting with LTR (ERV1, ERVK, ERVL, Gypsy, Copia, MaLR...) is kept,
     ERV or not: the filter removes elements that are not LTR elements at all, and
     leaves the ERV question to the probes.
     """
-    label = (dfam_class or "").strip().lower()
+    label = dfam_class.strip().lower()
     return label not in UNLABELLED and not label.startswith("ltr")
 
 
-def decide(classes: Iterable[str | None]) -> tuple[bool, str]:
+def decide(classes: Iterable[str]) -> tuple[bool, str]:
     """(drop, reason) for an element from the class of each of its arms.
 
     The element goes when either arm is a non-LTR repeat. The two arms agree in
@@ -103,13 +103,10 @@ def element_arms(gff3: Path) -> list[Arm]:
         Arm(seqname, start, end, parent, str(number))
         for parent, parts in found.items()
         for number, (seqname, start, end) in enumerate(
-            sorted(parts, key=_by_position), start=1
+            sorted(parts),
+            start=1,  # one sequence per element: by start, then end
         )
     ]
-
-
-def _by_position(part: tuple[str, int, int]) -> tuple[int, int]:
-    return part[1], part[2]
 
 
 def element_spans(gff3: Path) -> dict[str, tuple[str, int, int]]:
@@ -122,21 +119,6 @@ def element_spans(gff3: Path) -> dict[str, tuple[str, int, int]]:
         if element:
             spans[element] = (fields[0], start, end)
     return spans
-
-
-def _index_spans(
-    spans: dict[str, tuple[str, int, int]],
-) -> dict[str, tuple[list[int], int, list[tuple[int, int, str]]]]:
-    """Per sequence: sorted starts, the longest element, and the (start, end, id) rows."""
-    by_sequence: dict[str, list[tuple[int, int, str]]] = defaultdict(list)
-    for element, (seqname, start, end) in spans.items():
-        by_sequence[seqname].append((start, end, element))
-    index = {}
-    for seqname, rows in by_sequence.items():
-        rows.sort()
-        longest = max(end - start for start, end, _ in rows)
-        index[seqname] = ([start for start, _, _ in rows], longest, rows)
-    return index
 
 
 def overlapping_elements(
@@ -155,18 +137,16 @@ def overlapping_elements(
     bridge an element with no raw hit inside only if the element fitted in the
     gap; LTRharvest's default -mindistltr (1,000 bp) rules that out.
     """
-    index = _index_spans(spans)
-    marked: set[str] = set()
+    hits_by_sequence: dict[str, list[tuple[int, int]]] = defaultdict(list)
     for seqname, first, second in hits:
-        if seqname not in index:
-            continue
-        low = min(first, second) - margin
-        high = max(first, second) + margin
-        starts, longest, rows = index[seqname]
-        # An element starting before low - longest cannot reach low.
-        window = rows[bisect_left(starts, low - longest) : bisect_right(starts, high)]
-        marked.update(element for _, end, element in window if end >= low)
-    return marked
+        # Minus-strand hits arrive end first.
+        hits_by_sequence[seqname].append((min(first, second), max(first, second)))
+    index = {seq: IntervalIndex(ranges) for seq, ranges in hits_by_sequence.items()}
+    return {
+        element
+        for element, (seqname, start, end) in spans.items()
+        if seqname in index and index[seqname].overlaps(start, end, pad=margin)
+    }
 
 
 def _by_sequence(arms: list[Arm]) -> dict[str, list[Arm]]:

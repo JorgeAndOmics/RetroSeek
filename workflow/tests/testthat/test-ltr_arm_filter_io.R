@@ -11,6 +11,7 @@ suppressMessages({
 })
 
 .script_dir <- file.path("..", "..", "scripts", "ranges")
+source(file.path("..", "..", "scripts", "utils", "log.R"))  # io.R reports through it
 source(file.path(.script_dir, "io.R"))
 
 .verdict_csv <- function(lines) {
@@ -46,11 +47,11 @@ test_that("load_dropped_elements on a header-only table returns no ids", {
 
 test_that("load_dropped_elements stops on a missing file instead of dropping nothing", {
   expect_error(load_dropped_elements(file.path(tempdir(), "no-such-file.csv")),
-               "ltr_arm_filter")
+               "ltr_arm_filter", class = "pipeline_error")
 })
 
 test_that("load_dropped_elements stops when the table lacks the verdict columns", {
   path <- tempfile(fileext = ".csv")
   writeLines(c("element,seqname", "LTR_retrotransposon1,chr1"), path)
-  expect_error(load_dropped_elements(path), "drop")
+  expect_error(load_dropped_elements(path), "drop", class = "pipeline_error")
 })

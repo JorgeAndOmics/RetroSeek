@@ -53,15 +53,16 @@ load_ltrdigest_gff3 <- function(path) {
 load_dropped_elements <- function(path) {
   if (is.null(path)) return(character(0))
   if (!file.exists(path)) {
-    stop(sprintf("ltr_arm_filter table not found: %s (rerun the ltr_arm_filter rule)",
-                 path), call. = FALSE)
+    abort_hint(sprintf("ltr_arm_filter table not found: %s", path),
+               "rerun the ltr_arm_filter rule")
   }
   verdicts <- readr::read_csv(path, col_types = readr::cols(.default = "c"),
                               show_col_types = FALSE)
   missing <- setdiff(c("element", "drop"), names(verdicts))
   if (length(missing) > 0L) {
-    stop(sprintf("%s has no %s column (written by ltr_arm_filter.py?)",
-                 path, paste(sQuote(missing), collapse = ", ")), call. = FALSE)
+    abort_hint(sprintf("%s has no %s column", path,
+                       paste(sQuote(missing), collapse = ", ")),
+               "the table must come from ltr_arm_filter.py")
   }
   verdicts$element[toupper(verdicts$drop) == "TRUE"]
 }

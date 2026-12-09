@@ -554,7 +554,11 @@ rule species_segmenter:
 # with a LINE, SINE, DNA or other non-LTR arm leave the LTR set (their ERV hits become
 # orphans); with Dfam off nothing is filtered and the DAG is as it was. Two switches
 # could disagree about whether Dfam is in use.
-_DFAM_FILTER = bool(((config.get('solo_ltr') or {}).get('families') or {}).get('dfam', False))
+# LTR families (ADR-023), read here because the filter needs them too. Optional
+# block: the default is the field's 80% rule, counted over the whole shorter arm.
+_FAMILIES = config['solo_ltr'].get('families') or {}
+_FAMILY_IDENTITY = _FAMILIES.get('identity', 0.8)
+_DFAM_ON = bool(_FAMILIES.get('dfam', False))
 
 
 # After LTRdigest and before ranges_analysis: label both arms of each probe-hit LTR
@@ -571,8 +575,7 @@ rule ltr_arm_filter_setup:
     output:
         verdicts = os.path.join(defaults.PATH_DICT['LTR_ARM_FILTER_DIR'], '{genome}.ltr_arm_filter.csv')
     params:
-        # Read lazily: _FAMILY_IDENTITY is defined further down, with the solo block.
-        identity = lambda wildcards: _FAMILY_IDENTITY,
+        identity = _FAMILY_IDENTITY,
         # ranges_analysis.R pads elements by ltr_resize; the filter must look as far.
         margin   = config['parameters'].get('ltr_resize', 0),
         workdir  = lambda wildcards: os.path.join(defaults.PATH_DICT['TMP_DIR'], 'ltr_arm_filter', wildcards.genome)
@@ -593,7 +596,7 @@ rule ltr_arm_filter_setup:
 rule ltr_arm_filter:
     input:
         lambda wildcards: expand(os.path.join(defaults.PATH_DICT['LTR_ARM_FILTER_DIR'], '{genome}.ltr_arm_filter.csv'),
-                                 genome=species_with_hits(wildcards)) if _DFAM_FILTER else []
+                                 genome=species_with_hits(wildcards)) if _DFAM_ON else []
 
 
 rule ranges_analysis_setup:
@@ -611,7 +614,7 @@ rule ranges_analysis_setup:
         # Dfam filter (ADR-026): the elements to drop. Only when Dfam is on.
         ltr_arm_filter    = lambda wildcards: (
             [os.path.join(defaults.PATH_DICT['LTR_ARM_FILTER_DIR'], f'{wildcards.genome}.ltr_arm_filter.csv')]
-            if _DFAM_FILTER else [])
+            if _DFAM_ON else [])
     output:
         original_tracks=os.path.join(defaults.PATH_DICT['TRACK_ORIGINAL_DIR'], '{genome}.gff3'),
         orphans_tracks=os.path.join(defaults.PATH_DICT['TRACK_ORPHANS_DIR'], '{genome}.gff3'),
@@ -731,11 +734,6 @@ rule ranges_analysis:
 # solo_ltr.*.
 _SOLO = config['solo_ltr']
 _SOLO_TREE = _SOLO['tree']
-# LTR families (ADR-023). Optional block: the default is the field's 80% rule,
-# counted over the whole shorter arm.
-_FAMILIES = _SOLO.get('families') or {}
-_FAMILY_IDENTITY = _FAMILIES.get('identity', 0.8)
-_FAMILY_DFAM = _DFAM_FILTER  # one switch for the labels and the LTR-element filter
 
 
 rule solo_bait_builder_setup:
@@ -974,7 +972,7 @@ rule solo_annotator_setup:
         candidates = os.path.join(defaults.PATH_DICT['SOLO_LTR_CSV_DIR'], '{genome}.candidates.csv'),
         families   = rules.solo_family_builder_setup.output.families,
         # Each family's Dfam class, so solos can be counted per class (backlog 16).
-        dfam       = [rules.solo_family_dfam.output.labels] if _FAMILY_DFAM else []
+        dfam       = [rules.solo_family_dfam.output.labels] if _DFAM_ON else []
     output:
         gff3          = os.path.join(defaults.PATH_DICT['TRACK_SOLO_LTR_DIR'], '{genome}.gff3'),
         solo_csv      = os.path.join(defaults.PATH_DICT['SOLO_LTR_CSV_DIR'], '{genome}.solo_ltr.csv'),
@@ -991,7 +989,7 @@ rule solo_annotator_setup:
         group_by = 'segment',
         max_distance = _SOLO['orphan_pad'],
         dfam_arg = (f"--dfam-labels {shlex.quote(rules.solo_family_dfam.output.labels)}"
-                    if _FAMILY_DFAM else '')
+                    if _DFAM_ON else '')
     log:
         job_log('solo_annotator', '{genome}')
     threads: 1
@@ -1242,7 +1240,7 @@ rule solo_ltr_detector:
             genome=species_with_hits(wildcards)
         ),
         pooled_families = rules.solo_family_pooled.output.summary,
-        dfam_labels = [rules.solo_family_dfam.output.labels] if _FAMILY_DFAM else [],
+        dfam_labels = [rules.solo_family_dfam.output.labels] if _DFAM_ON else [],
         summary = rules.solo_plot_summary.output.pdf
 
 

@@ -544,7 +544,7 @@ def test_ranges_analysis_takes_the_verdicts_only_when_dfam_is_on(
     """Dfam off must leave the DAG as it was: no new job, no flag, nothing dropped."""
     rule = _rule_text(project_root, "ranges_analysis_setup")
     assert "ltr_arm_filter" in rule
-    assert "if _DFAM_FILTER else" in rule
+    assert "if _DFAM_ON else" in rule
     assert "--ltr_arm_filter" in rule
 
 
@@ -552,7 +552,7 @@ def test_one_dfam_switch_drives_the_labels_and_the_filter(project_root: Path) ->
     """The filter and the family labels share solo_ltr.families.dfam: two switches could disagree."""
     text = (project_root / "workflow" / "Snakefile").read_text()
     assert text.count(".get('dfam'") == 1
-    assert "_FAMILY_DFAM = _DFAM_FILTER" in text
+    assert "_FAMILY_DFAM" not in text  # no second name for the switch
 
 
 def test_the_filter_does_not_depend_on_the_catalog(project_root: Path) -> None:

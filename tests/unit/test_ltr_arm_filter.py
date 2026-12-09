@@ -56,7 +56,7 @@ def test_every_ltr_class_is_kept(label):
     assert not f.is_non_ltr(label)
 
 
-@pytest.mark.parametrize("label", ["", "Unknown", "unknown", None])
+@pytest.mark.parametrize("label", ["", "Unknown", "unknown"])
 def test_an_unlabelled_arm_is_not_a_reason_to_drop(label):
     assert not f.is_non_ltr(label)
 
