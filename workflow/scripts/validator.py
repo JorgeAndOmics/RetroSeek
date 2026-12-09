@@ -15,6 +15,7 @@ import os
 import shutil
 import sys
 import time
+from collections.abc import Mapping
 from pathlib import Path
 
 import pandas as pd
@@ -177,6 +178,34 @@ def gene_list_notes(config: dict[str, object], probes: set[str] | None) -> list[
                 "table does not contain."
             )
     return notes
+
+
+def dfam_filter_notes(
+    job_counts: Mapping[str, int], config: dict[str, object]
+) -> list[str]:
+    """A note when ranges analysis will run with Dfam off, so no LTR element is filtered.
+
+    With Dfam on, elements whose LTR arms are LINE, SINE or DNA repeats leave the LTR
+    set before it is built (ADR-026). With it off they stay, and their arms seed the
+    solo-LTR search, which then counts every L1 or Alu copy as a solo LTR. The run
+    works either way, so this is a warning and never a stop. It reads the dry run's
+    jobs, not the chosen stages: ranges analysis often reruns upstream of a stage
+    that never names it, and a run that leaves it up to date needs no note.
+
+    Args:
+        job_counts: Jobs per rule from the guard's dry run (`guard.job_counts`).
+        config: The loaded configuration; an unset switch counts as off.
+    """
+    if "ranges_analysis_setup" not in job_counts:
+        return []
+    if _value_at(config, ("solo_ltr", "families", "dfam")):
+        return []
+    return [
+        "Dfam is off (`solo_ltr.families.dfam`): LTR elements whose arms are LINE, "
+        "SINE or DNA repeats are not filtered out, so their arms seed the solo-LTR "
+        "search and inflate the solo counts. Set it to true and run --download-dfam "
+        "once to filter them (ADR-026)."
+    ]
 
 
 def probe_names(csv_file: str | Path) -> set[str] | None:

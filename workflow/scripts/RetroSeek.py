@@ -27,7 +27,13 @@ import defaults
 import guard
 import stages
 from log import OK
-from validator import genome_fasta, preflight, uses_pfam, validation_run
+from validator import (
+    dfam_filter_notes,
+    genome_fasta,
+    preflight,
+    uses_pfam,
+    validation_run,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -169,6 +175,8 @@ def run_guard(
         logger.error(f"The dry run failed (exit {code}); nothing was run.")
         sys.exit(code)
     counts = guard.job_counts(output)
+    for note in dfam_filter_notes(counts, defaults.config):
+        logger.warning(note)
     heavy = guard.blocked(counts, stages.allowed_heavy(chosen))
     if heavy and not args.allow_heavy:
         logger.error(guard.report(heavy, counts, guard.first_reasons(output)))
