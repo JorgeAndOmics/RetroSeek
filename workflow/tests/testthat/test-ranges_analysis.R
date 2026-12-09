@@ -311,6 +311,13 @@ test_that(
   }
 )
 
+test_that("read_pipeline_options reads orphan_chain_gap, 3000 when absent (ADR-027)", {
+  expect_equal(read_pipeline_options(.min_valid_config())$orphan_chain_gap, 3000)
+  cfg <- .min_valid_config()
+  cfg$parameters$orphan_chain_gap <- 0L
+  expect_equal(read_pipeline_options(cfg)$orphan_chain_gap, 0)
+})
+
 test_that("read_pipeline_options STOPS when main_probes is missing", {
   cfg <- .min_valid_config()
   cfg$parameters$main_probes <- NULL

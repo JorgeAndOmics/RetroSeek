@@ -43,6 +43,7 @@ parameters_schema:
   bitscore_threshold: num(min=0)
   ltr_resize: int(min=0)
   ltr_flank_margin: int(min=0)
+  orphan_chain_gap: int(min=0, required=False)
   merge_option: str(matches='^(virus|label)$')
   main_probes: list(str())
   gene_order: list(str(), required=False)

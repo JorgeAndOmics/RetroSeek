@@ -34,6 +34,9 @@ parameters:
   bitscore_threshold: 0
   ltr_resize: 0
   ltr_flank_margin: 0
+  # Largest gap (bp) across which neighbouring orphan pieces on one strand join
+  # into one provirus (ADR-027). 0 joins only overlapping pieces (ADR-010).
+  orphan_chain_gap: 3000
   merge_option: 'virus'
   # Which probes are MAIN (the others are accessory). Membership only: it drives
   # the main/accessory split, the mosaic gene set and the completeness count.
