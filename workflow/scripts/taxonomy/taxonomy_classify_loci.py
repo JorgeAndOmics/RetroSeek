@@ -32,7 +32,7 @@ import taxonomy_lca as tlca
 import taxonomy_placement
 from Bio.Seq import Seq
 
-from log import OK, job_logging, run_main
+from log import OK, PipelineError, job_logging, run_main
 from tabular import gff3_attributes, gff3_features
 
 # Domain-class semantics are shared with the scanner. The scanner imports THIS
@@ -92,6 +92,9 @@ def _feature(f: list[str]) -> dict[str, str]:
         # oversized rides the orphan track (overlap cluster wider than the
         # widest real provirus); the LTR-flanked track carries no attr.
         "oversized": attributes.get("oversized", "False"),
+        # n_segments: overlap clusters joined into this orphan chain (ADR-027);
+        # blank on the LTR-flanked track, whose loci come from their element.
+        "n_segments": attributes.get("n_segments", ""),
     }
 
 
@@ -130,6 +133,22 @@ def _strand_vote(members: list[dict[str, str]]) -> tuple[str, bool]:
     return votes[0][0], tied
 
 
+def _chain_segments(parent: str, members: list[dict[str, str]]) -> str:
+    """The ``n_segments`` every member of one orphan chain carries (ADR-027).
+
+    Blank for LTR-flanked loci. Members that disagree mean two chains share one
+    ``Parent`` (a broken or hand-merged track), so the run stops rather than
+    report one of the two counts.
+    """
+    counts = {m.get("n_segments", "") for m in members}
+    if len(counts) > 1:
+        raise PipelineError(
+            f"Locus {parent} mixes hits with n_segments {sorted(counts)}.",
+            hint="Regenerate the orphan track with --ranges-analysis.",
+        )
+    return counts.pop()
+
+
 def _locus(
     index: int, seqname: str, parent: str, members: list[dict[str, str]]
 ) -> dict[str, Any]:
@@ -149,9 +168,10 @@ def _locus(
         "start": min(s for s, _ in genes.values()),
         "end": max(e for _, e in genes.values()),
         "genes": genes,
-        # oversized: an orphan overlap-cluster wider than any real provirus;
-        # members share a cluster, so any "True" marks the locus.
+        # oversized: an orphan overlap-cluster wider than any real provirus. Such a
+        # cluster never joins a chain (ADR-027), so any "True" marks the locus.
         "oversized": str(any(m.get("oversized", "False") == "True" for m in members)),
+        "n_segments": _chain_segments(parent, members),
         "probe_label_set": ";".join(sorted(labels)),
     }
 
@@ -821,6 +841,7 @@ def _locus_record(lc: dict[str, Any], asm: _Assembly) -> dict[str, str]:
         "domain_names": lc.get("domain_names", ""),
         "domain_source": lc.get("domain_source", "not_scanned"),
         "oversized": lc.get("oversized", "False"),
+        "n_segments": lc.get("n_segments", ""),
         "taxon_call": taxon_call,
         "rank": call["rank"],
         # Rank roll-up for the segmentation stage (ADR-011): the locus's
@@ -955,6 +976,7 @@ LOCI_COLUMNS = [
     "domain_names",
     "domain_source",
     "oversized",
+    "n_segments",
     "taxon_call",
     "rank",
     "segment",

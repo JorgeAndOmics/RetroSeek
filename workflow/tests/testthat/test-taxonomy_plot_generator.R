@@ -156,6 +156,18 @@ test_that("the catalog keeps the nearest virus and sorts by position (ADR-024)",
 })
 
 
+test_that("the catalog keeps n_segments right after oversized (ADR-027)", {
+  combined <- tribble(
+    ~species, ~source,       ~seqname, ~start, ~end,   ~id,  ~oversized, ~n_segments,
+    "g1",     "orphan",      "chr1",   "1000", "9000", "L0", "False",    "3",
+    "g1",     "ltr-flanked", "chr2",   "1000", "9000", "L0", "False",    ""
+  )
+  out <- catalog_table(combined)
+  expect_equal(out$n_segments, c("3", ""))
+  expect_equal(match("n_segments", names(out)), match("oversized", names(out)) + 1L)
+})
+
+
 test_that("reconcile_catalog drops orphans overlapping an ltr-flanked locus", {
   combined <- tribble(
     ~species, ~source,    ~seqname, ~start, ~end,   ~id,
