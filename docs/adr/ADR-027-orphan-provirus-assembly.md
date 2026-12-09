@@ -1,6 +1,6 @@
 # ADR-027: Assemble orphan loci into proviruses by strand and distance
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-09
 - **Deciders**: Jorge González García
 - **Amends**: [ADR-010](ADR-010-orphan-clustering-and-authoritative-catalog.md) (orphan clustering)
@@ -113,3 +113,22 @@ test joins between neighbouring proviruses; the answer key covers that. The few
 partial inserts with a `full` locus have that locus inside the insert itself (probe
 cross-hits, already seen at gap 0), not joined to a neighbour. Genus calls are
 unchanged or better (0.96 to 0.98 for inserts with LTRs).
+
+**Model-5 rerun.** Ranges analysis onward on the five model genomes, before and after:
+
+| Genome | Orphan loci | `full` orphans | Out of order, chained orphans (LTR-flanked) | Mosaic, chained orphans (LTR-flanked) |
+|---|---|---|---|---|
+| *Antrozous pallidus* | 2,975 to 1,516 | 0 to 63 | 0.6% (0.5%) | 5.7% (8.6%) |
+| *Desmodus rotundus* | 1,679 to 925 | 0 to 34 | 0% (0.4%) | 14.9% (6.0%) |
+| *Homo sapiens* | 6,074 to 3,133 | 1 to 159 | 0.9% (2.2%) | 6.1% (4.7%) |
+| *Molossus molossus* | 3,919 to 1,621 | 0 to 207 | 2.0% (1.4%) | 8.6% (3.6%) |
+| *Mus musculus* | 16,918 to 8,671 | 12 to 351 | 5.9% (0.6%) | 11.9% (4.2%) |
+
+Rates are over multi-gene loci. LTR-flanked loci are unchanged and no catalog records
+overlap. Out-of-order chains stay near the LTR-flanked rate except in *Mus*, the
+densest ERV genome here, where about 100 chains (5%) are the estimated wrong joins; a
+solo LTR between two copies does not block a join, as only LTR elements do. The higher
+mosaic rate is mostly real recombinants: in *Mus*, 137 of 146 LTR-flanked mosaics and
+179 of 233 orphan mosaics share one composition, a Betaretrovirus core with a
+Gammaretrovirus envelope, an env swap known from the literature (Henzy and Johnson
+2013); in *Desmodus* every mosaic of both tiers is Alpha with Gamma.
