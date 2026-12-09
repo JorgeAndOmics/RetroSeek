@@ -144,6 +144,7 @@ Integrate BLAST + LTR evidence using an HPC profile:
 ## Documentation
 
 - [`docs/project_map.md`](docs/project_map.md) - the pipeline on one page: stages, outputs, and which file answers which question.
+- [`docs/pipeline_flow.md`](docs/pipeline_flow.md) - flow diagrams: every rule from genomes to catalog, solos and hotspots.
 - [`docs/architecture.md`](docs/architecture.md) - pipeline design, rule graph, data flow.
 - [`docs/usage.md`](docs/usage.md) - CLI reference and configuration overview.
 - [`docs/configuration.md`](docs/configuration.md) - field-by-field config reference.
