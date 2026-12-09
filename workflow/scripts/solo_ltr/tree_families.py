@@ -143,11 +143,16 @@ def solo_only_tree(tree: Any) -> Any | None:
     merges branches where a pruned sibling leaves a single child, so path lengths
     between the remaining solos are unchanged.
     """
+    # Decide before pruning: with no solo tip the last tip left would be the root,
+    # which Bio.Phylo cannot prune (ValueError).
+    n_solo = sum(tip_class(t.name or "") == "SOLO" for t in tree.get_terminals())
+    if n_solo < 3:
+        return None
     pruned = copy.deepcopy(tree)
     for tip in list(pruned.get_terminals()):
         if tip_class(tip.name or "") != "SOLO":
             pruned.prune(tip)
-    return pruned if pruned.count_terminals() >= 3 else None
+    return pruned
 
 
 def showcase(families: list[Family], per_kind: int) -> list[Family]:
