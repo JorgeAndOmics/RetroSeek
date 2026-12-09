@@ -140,21 +140,28 @@ def _index_spans(
 
 
 def overlapping_elements(
-    spans: dict[str, tuple[str, int, int]], hits: Iterable[Hit]
+    spans: dict[str, tuple[str, int, int]], hits: Iterable[Hit], margin: int = 0
 ) -> set[str]:
-    """Elements that share at least one base with any hit, whatever the strand.
+    """Elements within `margin` bp of any hit, whatever the strand.
 
     A superset of what ranges_analysis.R calls ERV-bearing: that overlap is
     strand-aware and runs on hits already filtered by bitscore and identity. A
     superset is safe, since a verdict for an element that ends up with no hit is
     never read; a subset would leave a real ERV-bearing element unlabelled.
+
+    `margin` must be the R side's element padding (parameters.ltr_resize), or a
+    hit just outside a padded element would be missed here. R also overlaps
+    gap-merged hits (gaps up to probe_min_length, 400 bp at most), which could
+    bridge an element with no raw hit inside only if the element fitted in the
+    gap; LTRharvest's default -mindistltr (1,000 bp) rules that out.
     """
     index = _index_spans(spans)
     marked: set[str] = set()
     for seqname, first, second in hits:
         if seqname not in index:
             continue
-        low, high = min(first, second), max(first, second)
+        low = min(first, second) - margin
+        high = max(first, second) + margin
         starts, longest, rows = index[seqname]
         # An element starting before low - longest cannot reach low.
         window = rows[bisect_left(starts, low - longest) : bisect_right(starts, high)]
@@ -283,6 +290,13 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         help="From config solo_ltr.families.identity: the arms are grouped into "
         "families exactly as the solo-LTR stage groups them.",
     )
+    parser.add_argument(
+        "--margin",
+        type=int,
+        default=0,
+        help="From config parameters.ltr_resize: the bp ranges analysis pads each "
+        "element by before it looks for hits.",
+    )
     parser.add_argument("--threads", type=int, default=1)
     parser.add_argument("--workdir", type=Path, required=True)
     parser.add_argument("--out-csv", type=Path, required=True)
@@ -295,7 +309,7 @@ def main(argv: list[str] | None = None) -> None:
     args = _parse_args(argv)
     job_logging(args.log, "ltr_arm_filter")
     marked = overlapping_elements(
-        element_spans(args.ltrdigest_gff3), read_hits(args.blast_parquet)
+        element_spans(args.ltrdigest_gff3), read_hits(args.blast_parquet), args.margin
     )
     arms = [arm for arm in element_arms(args.ltrdigest_gff3) if arm.parent in marked]
     if not arms:

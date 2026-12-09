@@ -80,7 +80,8 @@ STAGES: tuple[Stage, ...] = (
         "Setup",
         ("dfam_downloader",),
         "Download the pinned Dfam curated models (input.dfam_release) for the "
-        "optional LTR-family labels (1.7 GB, about 11 GB unpacked).",
+        "optional LTR-arm filter and LTR-family labels (1.7 GB, about 11 GB "
+        "unpacked).",
         heavy=("dfam_downloader",),
         tools=("wget",),
     ),
@@ -150,7 +151,8 @@ STAGES: tuple[Stage, ...] = (
         "Analysis",
         ("ranges_analysis",),
         "Join tBLASTn hits and LTR elements into element hits and orphans.",
-        tools=("Rscript",),
+        # cd-hit-est and nhmmer: the Dfam arm filter it runs first (ADR-026).
+        tools=("Rscript", "cd-hit-est", "nhmmer"),
     ),
     Stage(
         "--domain-scan",

@@ -47,7 +47,7 @@ Per-genome detection of windows enriched for ERV integrations beyond chance. A s
 | `seed` | int >= 0 | `67` | Master RNG seed for reproducibility. Recorded in the run manifest for provenance and consumed by any stochastic step. (Hotspot detection is deterministic and does not draw on it.) |
 | `identity_threshold` | int >= 0 | `0` | Minimum % identity for BLAST hits. `0` disables the filter. |
 | `bitscore_threshold` | number >= 0 | `0` | Minimum bit score. `0` disables the filter. |
-| `ltr_resize` | int >= 0 | `0` | Padding (bp) added to each LTR retrotransposon on both sides before overlap detection. |
+| `ltr_resize` | int >= 0 | `0` | Padding (bp) added to each LTR retrotransposon on both sides before overlap detection. The Dfam arm filter (ADR-026) uses the same padding to pick the elements it labels. |
 | `ltr_flank_margin` | int >= 0 | `0` | Tolerance (bp) used when classifying flanking LTRs as left vs right. |
 | `merge_option` | `virus` \| `label` | `virus` | How overlapping ranges group before `plyranges::reduce_ranges_directed`. **Strict enum** - typos fail validation. |
 | `main_probes` | list of strings | `[POL, GAG, ENV, PRO]` | Probe names treated as *main* (as opposed to *accessory*). Membership only: once `gene_order` and `classification.gene_priority` are set, the order means nothing (while either is missing, it stands in for that list). Drives the `probe_type` column on plot dataframes, the `probe_category` attribute on GFF3 tracks, the mosaic gene set, and the count `completeness` divides by. Upper case, each name once. See "The three gene lists" below. |
@@ -217,7 +217,7 @@ Per-locus ERV taxonomic classification - turns each valid LTR-element locus into
 |---|---|---|---|
 | `probe_csv` | string | - | **Required.** Path to the probe metadata CSV; relative paths resolve against the repo root. Columns expected: `Label, Name, Abbreviation, Probe, Accession`. |
 | `species_tree` | str | `''` (none) | Path to a Newick file of the host-species phylogeny (ADR-011). Used to order and annotate the species panels; empty means no species tree and those plots render an explanatory placeholder instead. Tip labels are matched to the `species:` display names, ignoring case and `_` vs space, and any species not found in the tree (or tip not found in the study) is reported in the log rather than silently dropped. Pin the file in your repo/data dir for reproducibility - e.g. a dated TimeTree export. |
-| `dfam_release` | string | `'4.0'` | Dfam release that `--download-dfam` fetches for the optional LTR-family labels (`solo_ltr.families.dfam`, ADR-023): the curated models only, `Dfam-curated_only-1.hmm`, beside `Pfam-A.hmm`. The file name follows the 4.x layout. The label table records the release. |
+| `dfam_release` | string | `'4.0'` | Dfam release that `--download-dfam` fetches for the optional LTR-family labels and LTR-arm filter (`solo_ltr.families.dfam`, ADR-023 and ADR-026): the curated models only, `Dfam-curated_only-1.hmm`, beside `Pfam-A.hmm`. The file name follows the 4.x layout. The label table records the release. |
 | `pfam_release` | string | `'38.2'` | Pfam release that `--download-hmm` fetches and the domain scan records in `Pfam.version` (ADR-019). The curated class table was checked against 38.2; an older library lacks some of its families and stops the domain scan with a message naming them. Changing it is a deliberate act: see ADR-019, "Moving to a newer release". |
 
 ## `display`

@@ -160,6 +160,15 @@ def test_targets_and_tools_drop_repeats() -> None:
     assert tools.count("hmmsearch") == 1
 
 
+def test_ranges_analysis_declares_the_dfam_filter_tools() -> None:
+    """The preflight must find the arm filter's tools before hours of upstream jobs.
+
+    With Dfam on, ranges analysis pulls in the arm filter (ADR-026).
+    """
+    stage = next(s for s in stages.STAGES if s.flag == "--ranges-analysis")
+    assert {"cd-hit-est", "nhmmer"} <= set(stage.tools)
+
+
 def test_allowed_heavy_comes_only_from_requested_stages() -> None:
     args, _ = stages.build_parser().parse_known_args(["--ltr-domains", "--classify"])
     assert stages.allowed_heavy(stages.selected(args)) == {

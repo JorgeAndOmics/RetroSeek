@@ -13,10 +13,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import ltr_arm_filter as f
 import pytest
 from bait_builder import Arm
 
+import ltr_arm_filter as f
 from log import PipelineError
 
 # Two elements on chr1: E1 (arms 101-200 and 801-900) and E2 (arms 3001-3100 and
@@ -150,6 +150,17 @@ def test_minus_strand_hits_given_end_first_still_count():
     assert f.overlapping_elements({"E": ("chr1", 101, 900)}, [("chr1", 400, 300)]) == {
         "E"
     }
+
+
+def test_a_margin_reaches_elements_the_r_side_pads(gff3):
+    """A hit within the padding R adds to each element must mark it here too.
+
+    ranges_analysis.R pads elements by parameters.ltr_resize before the overlap.
+    """
+    spans = {"E": ("chr1", 101, 900)}
+    assert f.overlapping_elements(spans, [("chr1", 1050, 1100)], margin=150) == {"E"}
+    assert f.overlapping_elements(spans, [("chr1", 1051, 1100)], margin=150) == set()
+    assert f.overlapping_elements(spans, [("chr1", 1, 20)], margin=81) == {"E"}
 
 
 def test_a_hit_spanning_several_elements_marks_all_of_them(gff3):

@@ -45,7 +45,9 @@ own sequence like every orphan.
   superset of the ERV-bearing ones (10 to 14% more: 449 against 406 in Desmodus, 1,208
   against 1,069 in Molossus, 8,253 against 7,270 in mouse). A superset is safe, since a
   verdict for an element that ends with no hit is never read. The catalog does not exist
-  yet at this point, so it cannot name the ERV-bearing set.
+  yet at this point, so it cannot name the ERV-bearing set. (Amended 2026-12-09: "overlap"
+  includes the `parameters.ltr_resize` padding that ranges analysis adds to each element,
+  so the superset holds when that padding is above 0.)
 - **How the arms are labelled.** By family, as in ADR-023: the arms are clustered with
   cd-hit-est at `solo_ltr.families.identity`, one representative per family is searched
   with every curated Dfam model (nhmmer, E 1e-5, the same code as the solo labels), and

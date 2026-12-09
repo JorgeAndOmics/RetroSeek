@@ -187,14 +187,17 @@ def dfam_filter_notes(
     With Dfam on, elements whose LTR arms are LINE, SINE or DNA repeats leave the LTR
     set before it is built (ADR-026). With it off they stay, and their arms seed the
     solo-LTR search, which then counts every L1 or Alu copy as a solo LTR. The run
-    works either way, so this is a warning and never a stop. One note however many
-    chosen stages reach ranges analysis; a run that does not reach it gets none.
+    works either way, so this is a warning and never a stop. It fires for ranges
+    analysis and for the solo stage, where the inflated counts show (ranges analysis
+    may rerun upstream of it without being chosen); one note however many of them
+    are chosen, none otherwise.
 
     Args:
         chosen: The stages this run asks for.
         config: The loaded configuration; an unset switch counts as off.
     """
-    if not any("ranges_analysis" in stage.targets for stage in chosen):
+    affected = {"ranges_analysis", "solo_ltr_detector"}
+    if not any(affected & set(stage.targets) for stage in chosen):
         return []
     solo = config.get("solo_ltr")
     families = solo.get("families") if isinstance(solo, dict) else None
@@ -478,8 +481,8 @@ def preflight(chosen: list[stages.Stage]) -> bool:
     that read the curated Pfam subset, the Pfam library itself. Schema problems
     are logged by `yaml_validator`, the others as errors, each check's before the
     next starts. Gene-list notes (a list not set, a name that is no probe) are
-    warnings and do not stop the run The same goes for
-    the Dfam note (Dfam off, so LTR elements are not filtered).
+    warnings and do not stop the run. The same goes for the Dfam note (Dfam off,
+    so LTR elements are not filtered).
     """
     schema_ok = yaml_validator(
         yaml_schema=str(Path(defaults.PATH_DICT["CONFIG_DIR"]) / "schema.yaml"),

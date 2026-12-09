@@ -34,6 +34,15 @@ def test_silent_when_dfam_is_on():
     assert v.dfam_filter_notes(chosen, _config(True)) == []
 
 
+def test_warns_when_the_solo_stage_runs_with_dfam_off():
+    """The solo counts are where unfiltered LINE or SINE arms show.
+
+    That holds even when ranges analysis is not chosen; it may still rerun upstream.
+    """
+    chosen = [_stage("--solo-ltr-detector", "solo_ltr_detector")]
+    assert len(v.dfam_filter_notes(chosen, _config(False))) == 1
+
+
 def test_silent_when_ranges_analysis_is_not_part_of_the_run():
     chosen = [_stage("--classify", "taxonomy_classify")]
     assert v.dfam_filter_notes(chosen, _config(False)) == []

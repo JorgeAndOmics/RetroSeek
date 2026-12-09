@@ -573,6 +573,8 @@ rule ltr_arm_filter_setup:
     params:
         # Read lazily: _FAMILY_IDENTITY is defined further down, with the solo block.
         identity = lambda wildcards: _FAMILY_IDENTITY,
+        # ranges_analysis.R pads elements by ltr_resize; the filter must look as far.
+        margin   = config['parameters'].get('ltr_resize', 0),
         workdir  = lambda wildcards: os.path.join(defaults.PATH_DICT['TMP_DIR'], 'ltr_arm_filter', wildcards.genome)
     log:
         job_log('ltr_arm_filter', '{genome}')
@@ -582,7 +584,8 @@ rule ltr_arm_filter_setup:
         PYTHONPATH=scripts:scripts/solo_ltr python scripts/ltr_arm_filter.py --log {log:q} \
             --ltrdigest-gff3 {input.ltr_gff3:q} --blast-parquet {input.species_segmented:q} \
             --genome-fasta {input.original_fasta:q} --dfam-hmm {input.hmm:q} \
-            --identity {params.identity} --threads {threads} --workdir {params.workdir:q} \
+            --identity {params.identity} --margin {params.margin} \
+            --threads {threads} --workdir {params.workdir:q} \
             --out-csv {output.verdicts:q}
         '''
 
