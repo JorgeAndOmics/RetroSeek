@@ -45,6 +45,9 @@ proviruses are older, so their LTRs rarely match it.
    - the gap between them is at most `parameters.orphan_chain_gap` bp (default 3,000);
    - no LTR element lies in the gap (a chain must not bridge an LTR-flanked provirus,
      which `reconcile_catalog` would otherwise resolve by dropping the whole chain);
+   - it is the cluster directly before: an opposite-strand cluster in between ends
+     the chain, since skipping it would make the chain overlap that locus (16 of
+     31,648 model-5 loci are affected);
    - the joined span stays within the per-genome cap of ADR-010 (the widest LTR
      element); reaching the cap starts a new chain.
    The chain rewrites the synthetic `Parent` (`orphan_<seqname>_<chainStart>`), so the
@@ -69,7 +72,8 @@ proviruses are older, so their LTRs rarely match it.
   proviruses (no LTR pair confirms it).
 - `oversized` keeps its meaning (a single overlap cluster wider than the cap); chains
   never exceed the cap.
-- The loss funnel gains a grouping step, `orphan_chains`, after `orphan_clusters`.
+- The loss funnel's "Orphan loci" step (`orphans_total`, counted by the classifier) now
+  counts chains; the ranges counts table adds `orphan_chains` beside `orphan_clusters`.
 - A new public column (`n_segments`) and a new config field (`orphan_chain_gap`).
 - Not done here: raising LTRharvest's maximum LTR length (backlog 21.2), which would
   move some orphans, such as long-LTR proviruses, into the LTR-flanked tier instead.

@@ -276,6 +276,119 @@ test_that("cluster_orphan_hits on empty input returns a typed-empty GRanges", {
 
 
 # ---------------------------------------------------------------------------
+# chain_orphan_clusters joins neighbouring overlap clusters into one provirus
+# (ADR-027): same strand, gap <= max_gap, no LTR element in the gap, and the
+# chain no wider than the per-genome cap. `n_segments` counts joined clusters.
+# ---------------------------------------------------------------------------
+.no_elements <- GenomicRanges::GRanges()
+
+# Orphan hits on one sequence, clustered as the stage does before chaining.
+.clustered <- function(starts, ends, strands, seqnames = "chr1") {
+  hits <- GenomicRanges::GRanges(
+    seqnames, IRanges::IRanges(starts, ends), strand = strands,
+    probe = rep("POL", length(starts))
+  )
+  cluster_orphan_hits(hits, max_provirus_len = 100000L)
+}
+
+.parents  <- function(gr) as.character(S4Vectors::mcols(gr)$Parent)
+.segments <- function(gr) S4Vectors::mcols(gr)$n_segments
+
+# chain_orphan_clusters with the test defaults: 3 kb gap, 20 kb cap, no elements.
+.chain <- function(hits, gap = 3000, cap = 20000, elements = .no_elements) {
+  chain_orphan_clusters(hits, elements, max_gap = gap, max_provirus_len = cap)
+}
+
+test_that("chain_orphan_clusters rejoins the Molossus Delta provirus (108 bp apart)", {
+  # L267 (ENV) and L1106 (GAG, POL): minus strand, 108 bases between them.
+  hits <- .clustered(c(8675059, 8676523), c(8676414, 8680705), c("-", "-"),
+                     seqnames = "CM138274.1")
+  out <- .chain(hits)
+  expect_equal(unique(.parents(out)), "orphan_CM138274.1_8675059")
+  expect_equal(.segments(out), c(2L, 2L))
+})
+
+test_that("chain_orphan_clusters joins at a gap of max_gap, not max_gap + 1", {
+  # Gap = bases between: a piece ending at 100 and one starting at 401 have 300.
+  join  <- .clustered(c(1, 401), c(100, 500), c("+", "+"))
+  apart <- .clustered(c(1, 402), c(100, 500), c("+", "+"))
+  expect_length(unique(.parents(.chain(join, gap = 300))), 1L)
+  expect_length(unique(.parents(.chain(apart, gap = 300))), 2L)
+})
+
+test_that("chain_orphan_clusters keeps opposite strands and other sequences apart", {
+  strands <- .clustered(c(1, 200), c(100, 300), c("+", "-"))
+  expect_length(unique(.parents(.chain(strands))), 2L)
+  seqs <- .clustered(c(1, 200), c(100, 300), c("+", "+"),
+                     seqnames = c("chr1", "chr2"))
+  expect_length(unique(.parents(.chain(seqs))), 2L)
+})
+
+test_that("chain_orphan_clusters never bridges an LTR element", {
+  hits <- .clustered(c(1, 2001), c(100, 2100), c("+", "+"))
+  element <- GenomicRanges::GRanges("chr1", IRanges::IRanges(500, 1500), strand = "-")
+  out <- .chain(hits, elements = element)
+  expect_length(unique(.parents(out)), 2L)
+  expect_equal(.segments(out), c(1L, 1L))
+})
+
+test_that("chain_orphan_clusters starts a new chain when the cap is reached", {
+  # Three pieces 100 bp apart; the first two span 1-2100 (2100 bp), adding the
+  # third would span 3200 bp, over a 2500 bp cap.
+  hits <- .clustered(c(1, 1101, 2201), c(1000, 2100, 3200), c("+", "+", "+"))
+  out <- .chain(hits, cap = 2500)
+  expect_equal(.parents(out), c("orphan_chr1_1", "orphan_chr1_1", "orphan_chr1_2201"))
+  expect_equal(.segments(out), c(2L, 2L, 1L))
+})
+
+test_that("chain_orphan_clusters does not skip an opposite-strand cluster in between", {
+  # Joining the outer + pieces would make the chain overlap the - locus, and the
+  # catalog must stay non-overlapping.
+  hits <- .clustered(c(1, 1100, 1300), c(1000, 1150, 4000), c("+", "-", "+"))
+  expect_length(unique(.parents(.chain(hits))), 3L)
+})
+
+test_that("chain_orphan_clusters never chains a cluster whose strands tie", {
+  # Cluster 1 holds one + and one - hit (overlapping): no strand to follow.
+  hits <- .clustered(c(1, 50, 300), c(100, 150, 400), c("+", "-", "+"))
+  out <- .chain(hits)
+  expect_length(unique(.parents(out)), 2L)
+  expect_equal(.segments(out), c(1L, 1L, 1L))
+})
+
+test_that("chain_orphan_clusters follows the majority strand of a cluster", {
+  # Cluster 1 holds two + hits and one - hit: it is a + cluster and chains.
+  hits <- .clustered(c(1, 20, 40, 300), c(100, 120, 140, 400), c("+", "+", "-", "+"))
+  out <- .chain(hits)
+  expect_length(unique(.parents(out)), 1L)
+  expect_equal(unique(.segments(out)), 2L)
+})
+
+test_that("chain_orphan_clusters with max_gap 0 keeps overlap clusters (ADR-010)", {
+  hits <- .clustered(c(1, 50, 200, 5000), c(100, 150, 300, 5100), c("+", "+", "+", "+"))
+  out <- .chain(hits, gap = 0)
+  expect_equal(.parents(out), .parents(hits))
+  expect_equal(.segments(out), c(1L, 1L, 1L, 1L))
+})
+
+test_that("chain_orphan_clusters keeps the hits, their order and oversized", {
+  hits <- .clustered(c(300, 1), c(400, 100), c("+", "+"))
+  out <- .chain(hits)
+  expect_equal(IRanges::start(out), IRanges::start(hits))
+  expect_equal(S4Vectors::mcols(out)$oversized, S4Vectors::mcols(hits)$oversized)
+  expect_equal(unique(.parents(out)), "orphan_chr1_1")
+})
+
+test_that("chain_orphan_clusters on empty input returns a typed-empty GRanges", {
+  empty <- cluster_orphan_hits(GenomicRanges::GRanges(), 1000L)
+  out <- .chain(empty)
+  expect_equal(length(out), 0L)
+  columns <- names(S4Vectors::mcols(out))
+  expect_true(all(c("Parent", "oversized", "n_segments") %in% columns))
+})
+
+
+# ---------------------------------------------------------------------------
 # read_pipeline_options resilience guard (io.R)
 #
 # A config truncated / mis-encoded so `parameters$probe_min_length` (or
