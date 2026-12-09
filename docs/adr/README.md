@@ -35,6 +35,7 @@ Use [`ADR-000-template.md`](ADR-000-template.md) as the starting point. Keep eac
 | 024   | [Nearest reference virus, with its identity](ADR-024-nearest-reference-virus.md) | Accepted |
 | 025   | [A placement weight floor for the gene call](ADR-025-placement-weight-floor.md) | Accepted |
 | 026   | [Drop LTR elements whose arms are LINE, SINE or DNA, using Dfam](ADR-026-dfam-ltr-element-filter.md) | Accepted |
+| 027   | [Assemble orphan loci into proviruses by strand and distance](ADR-027-orphan-provirus-assembly.md) | Proposed |
 
 ## When to write a new ADR
 

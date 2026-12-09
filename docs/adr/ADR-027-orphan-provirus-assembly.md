@@ -1,0 +1,75 @@
+# ADR-027: Assemble orphan loci into proviruses by strand and distance
+
+- **Status**: Proposed
+- **Date**: 2026-12-09
+- **Deciders**: Jorge González García
+- **Amends**: [ADR-010](ADR-010-orphan-clustering-and-authoritative-catalog.md) (orphan clustering)
+- **Builds on**: [ADR-022](ADR-022-three-gene-lists.md) (`gene_order`, read by `canonical_order`),
+  [ADR-026](ADR-026-dfam-ltr-element-filter.md) (whose dropped elements fall to the orphan tier)
+
+## Context
+
+ADR-010 groups orphan hits (retroviral hits outside every LTR element) only where they
+physically overlap. gag, pol and env lie side by side without overlapping, so an orphan
+provirus is reported gene by gene: the spike-in validation measured a median of 4 to 5
+orphan loci per planted provirus. Counts of orphan loci therefore measure pieces of
+retroviral sequence, not integrations, and an orphan never reaches `structure_class =
+full`. ADR-026 made this larger: each LTR element it drops leaves its hits behind as
+about two orphan loci (mouse: 471 fewer LTR-flanked loci, 909 more orphans).
+
+ADR-010 had tried a proximity window (`orphan_merge_gap`) and removed it, because
+"near each other, so probably one provirus" was inference. The question for this ADR is
+whether the genome gives positive evidence for a join. It does (measured 2026-12-09 on
+the five model genomes, after ADR-026):
+
+| Evidence | Result |
+|---|---|
+| Gaps between hits inside LTR-flanked proviruses (known grouping) | 93 to 99% are 3 kb or less, in every genome |
+| Orphan loci with a same-strand neighbour within 3 kb | 45 to 59%; widening to 6 kb adds about 2% (a clear break) |
+| Chains of 2+ different genes, order along the strand | gag, pol, env in 93 to 100%; reversed in 0 to 1% |
+| `canonical_order = False` among LTR-flanked multi-gene loci | 0.9% (51 of 5,571) |
+| Chains with solo-LTR bait hits at both ends | 0 to 1% |
+
+Random neighbours would read env before gag about as often as gag before env. They
+almost never do, so the joined pieces behave like one provirus. LTR evidence at the
+chain ends is not usable: the solo bait comes from young LTR elements and orphan
+proviruses are older, so their LTRs rarely match it.
+
+## Decision
+
+1. **Chain overlap clusters into proviruses.** After `cluster_orphan_hits`,
+   `chain_orphan_clusters` (`ranges/validation.R`) walks each sequence's overlap
+   clusters in coordinate order and joins a cluster to the chain before it when all hold:
+   - both have the same strand (a cluster's strand is its hits' majority strand; a tie
+     never chains);
+   - the gap between them is at most `parameters.orphan_chain_gap` bp (default 3,000);
+   - no LTR element lies in the gap (a chain must not bridge an LTR-flanked provirus,
+     which `reconcile_catalog` would otherwise resolve by dropping the whole chain);
+   - the joined span stays within the per-genome cap of ADR-010 (the widest LTR
+     element); reaching the cap starts a new chain.
+   The chain rewrites the synthetic `Parent` (`orphan_<seqname>_<chainStart>`), so the
+   classifier groups the chain as one locus exactly as it groups an LTR element.
+2. **Gene order is a result, not a rule.** Blocking joins that break `gene_order` would
+   make every assembled orphan canonical by construction, and `canonical_order` would
+   say nothing for this tier. It stays a column; non-canonical chains above the 0.9%
+   LTR-flanked rate estimate wrong joins.
+3. **Provenance: `n_segments`.** Each orphan locus records how many overlap clusters it
+   joins (1 is ADR-010's locus). Blank for LTR-flanked loci, whose grouping comes from
+   the element.
+4. **`orphan_chain_gap: 0` restores ADR-010.** Only overlapping or touching clusters
+   join, which is what overlap clustering already did.
+
+## Consequences
+
+- Orphan loci become proviruses where the evidence allows: about half as many loci on
+  the model genomes, and multi-gene orphans reach `partial` and `full` structure, mosaic
+  calls and canonical order checks like LTR-flanked loci. A count of orphan loci now
+  approximates integrations.
+- `source = orphan` is unchanged: the tier is still lower confidence than LTR-flanked
+  proviruses (no LTR pair confirms it).
+- `oversized` keeps its meaning (a single overlap cluster wider than the cap); chains
+  never exceed the cap.
+- The loss funnel gains a grouping step, `orphan_chains`, after `orphan_clusters`.
+- A new public column (`n_segments`) and a new config field (`orphan_chain_gap`).
+- Not done here: raising LTRharvest's maximum LTR length (backlog 21.2), which would
+  move some orphans, such as long-LTR proviruses, into the LTR-flanked tier instead.

@@ -4,6 +4,7 @@
 - **Date**: 2026-07-10
 - **Deciders**: Jorge González García
 - **Refines**: [ADR-009](ADR-009-anchored-domain-tiering-and-structure-class.md) (anchored tiering + orphan tier)
+- **Amended by**: [ADR-027](ADR-027-orphan-provirus-assembly.md) (overlap clusters are chained into proviruses by strand and distance)
 
 ## Context
 
