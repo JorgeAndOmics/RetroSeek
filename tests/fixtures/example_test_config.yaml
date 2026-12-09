@@ -46,6 +46,7 @@ parameters:
   bitscore_threshold: 50
   ltr_resize: 0
   ltr_flank_margin: 0
+  orphan_chain_gap: 3000
   merge_option: 'virus'
   main_probes:
     - 'POL'

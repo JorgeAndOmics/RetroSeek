@@ -229,8 +229,9 @@ flowchart TD
 - **Heavy rules** (genome download, probe extraction, tBLASTn, LTR index, LTRharvest,
   LTRdigest, Pfam download) are never rerun by `--downstream`; the launcher's guard
   stops a run that would start one (see `docs/usage.md`).
-- **Orphans** are ERV hits outside every LTR element. They are classified by their own
-  sequence like LTR-flanked loci (ADR-010).
+- **Orphans** are ERV hits outside every LTR element. Overlapping hits form one piece
+  (ADR-010), neighbouring pieces on one strand join into one provirus (ADR-027), and each
+  orphan provirus is classified by its own sequence like an LTR-flanked locus.
 - **Solo LTRs** are found by subtraction, not classification: every copy of a
   known-retroviral LTR minus the copies that are demonstrably something else
   (ADR-017, `docs/solo_ltr.md`).

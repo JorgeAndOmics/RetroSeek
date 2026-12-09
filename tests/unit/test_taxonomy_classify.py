@@ -827,6 +827,53 @@ class TestOversized:
         assert "oversized" in tcl.LOCI_COLUMNS
 
 
+class TestNSegments:
+    """ADR-027: an orphan chain's `n_segments` travels from GFF3 to the output.
+
+    It counts the overlap clusters joined into one orphan provirus. LTR-flanked
+    loci are grouped by their element, so they carry it blank.
+    """
+
+    def _feat(self, start: str, gene: str, n_segments: str) -> dict[str, str]:
+        return {
+            "seqname": "chr1",
+            "start": start,
+            "end": str(int(start) + 99),
+            "strand": "+",
+            "gene": gene,
+            "parent": "orphan_chr1_1",
+            "label": "",
+            "oversized": "False",
+            "n_segments": n_segments,
+        }
+
+    def test_a_chain_is_one_locus_with_its_segment_count(self) -> None:
+        chain = [self._feat("1", "GAG", "2"), self._feat("500", "POL", "2")]
+        loci = tcl.build_loci(chain)
+        assert len(loci) == 1
+        assert loci[0]["n_segments"] == "2"
+        assert sorted(loci[0]["genes"]) == ["GAG", "POL"]
+
+    def test_ltr_flanked_features_leave_it_blank(self) -> None:
+        feat = self._feat("1", "POL", "")
+        del feat["n_segments"]
+        assert tcl.build_loci([feat])[0]["n_segments"] == ""
+
+    def test_members_that_disagree_stop_the_run(self) -> None:
+        # Two chains sharing one Parent would merge into one locus with a wrong
+        # count; that can only come from a broken or hand-merged track.
+        chain = [self._feat("1", "GAG", "2"), self._feat("500", "POL", "3")]
+        with pytest.raises(PipelineError, match="n_segments"):
+            tcl.build_loci(chain)
+
+    def test_assemble_emits_n_segments_after_oversized(self) -> None:
+        loci = tcl.build_loci([self._feat("1", "POL", "3")])
+        rec = tcl._assemble(loci, {}, {}, "v", ["POL"], {}, 0.10, _AXIS)[0]
+        assert rec["n_segments"] == "3"
+        columns = tcl.LOCI_COLUMNS
+        assert columns.index("n_segments") == columns.index("oversized") + 1
+
+
 class TestGateAndCounts:
     def _rec(
         self,
@@ -1017,6 +1064,7 @@ class TestParseValidFull:
             "parent": "LTR_retrotransposon7",
             "label": "ALV; RSV",
             "oversized": "True",
+            "n_segments": "",
         }
         assert second == {
             "seqname": "chr1",
@@ -1027,7 +1075,17 @@ class TestParseValidFull:
             "parent": "",
             "label": "",
             "oversized": "False",
+            "n_segments": "",
         }
+
+    def test_n_segments_is_read_from_the_orphan_track(self, tmp_path: Path) -> None:
+        gff3 = tmp_path / "orphans.gff3"
+        gff3.write_text(
+            "##gff-version 3\n"
+            "chr1\tRetroSeek\thit\t100\t200\t.\t+\t.\t"
+            "ID=h1;probe=ENV;Parent=orphan_chr1_100;oversized=False;n_segments=3\n"
+        )
+        assert tcl.parse_valid_full(gff3)[0]["n_segments"] == "3"
 
     def test_a_key_inside_a_longer_key_is_not_read(self, tmp_path: Path) -> None:
         gff3 = tmp_path / "valid.gff3"

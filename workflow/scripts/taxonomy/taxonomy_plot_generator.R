@@ -100,11 +100,12 @@ load_orphans <- function(input_dir) {
 
 # The catalog's columns, in order. The nearest reference virus and its amino-acid
 # identity (ADR-024) travel with the call, so the virus names survive to the end.
+# n_segments tells an assembled orphan provirus from a single piece (ADR-027).
 CATALOG_COLS <- c(
   "species", "source", "seqname", "start", "end", "strand",
   "taxon_call", "rank", "segment", "segment_rank",
   "resolved", "confidence", "confidence_tag", "erv_class",
-  "structure_class", "domain_tier", "oversized", "canonical_order",
+  "structure_class", "domain_tier", "oversized", "n_segments", "canonical_order",
   "completeness", "n_main_genes", "genes_present", "is_mosaic",
   "mosaic_composition", "n_blastx_hits", "method",
   "nearest_virus", "nearest_virus_identity", "nearest_virus_gene", "per_gene_nearest",

@@ -105,6 +105,34 @@ record_count <- function(key, value) {
 
 
 # ----------------------------------------------------------------------------
+# The orphan tier: hits outside every LTR element, grouped into loci
+# ----------------------------------------------------------------------------
+# Overlapping hits form one cluster (ADR-010); neighbouring clusters on one strand
+# then join into one provirus (ADR-027). Both steps write the synthetic `Parent`
+# the classifier groups a locus by, as an LTR element does for its hits. The cap
+# is the widest real provirus in this genome (ground truth): a cluster wider than
+# that is flagged `oversized` (kept), and a chain never grows past it.
+# Counts: `orphans` the hits, `orphan_clusters` the overlap clusters,
+# `orphan_chains` the loci after joining, `orphans_oversized` the flagged clusters.
+build_orphan_tier <- function(gr_global, retrotransposons, max_gap) {
+  max_provirus_len <- if (length(retrotransposons) > 0L)
+    max(BiocGenerics::width(retrotransposons)) else Inf
+  orphan_hits <- cluster_orphan_hits(find_orphan_hits(gr_global, retrotransposons),
+                                     max_provirus_len)
+  cluster_ids <- as.character(S4Vectors::mcols(orphan_hits)$Parent)
+  oversized   <- as.character(S4Vectors::mcols(orphan_hits)$oversized)
+  orphan_hits <- chain_orphan_clusters(orphan_hits, retrotransposons, max_gap,
+                                       max_provirus_len)
+  chain_ids   <- S4Vectors::mcols(orphan_hits)$Parent
+  record_count("orphans",           length(orphan_hits))
+  record_count("orphan_clusters",   length(unique(cluster_ids)))
+  record_count("orphan_chains",     length(unique(chain_ids)))
+  record_count("orphans_oversized", length(unique(cluster_ids[oversized == "True"])))
+  orphan_hits
+}
+
+
+# ----------------------------------------------------------------------------
 # main(): the eight phases. Run through run_main() so warnings are logged and
 # every ending is recorded the same way (ADR-021).
 # ----------------------------------------------------------------------------
@@ -210,22 +238,7 @@ main <- function(args) {
   # globally-reduced hits (reduced, to avoid emitting redundant near-duplicate
   # orphans). Recovered into the orphan tier and classified by their own
   # sequence. Counted here so the loss funnel sees what falls outside every LTR.
-  orphan_hits <- find_orphan_hits(gr_global, retrotransposons)
-  # Cluster orphan hits by OVERLAP into single loci (synthetic Parent) so the
-  # classifier assembles them like proviruses - one non-overlapping orphan locus
-  # per overlap cluster (ADR-010). Capped at the widest real provirus in this
-  # genome (ground truth): clusters wider than that are flagged `oversized`, kept.
-  # `orphans` counts the hits; `orphan_clusters` the loci (the grouping the funnel
-  # bridges); `orphans_oversized` the flagged loci.
-  max_provirus_len <- if (length(retrotransposons) > 0L)
-    max(BiocGenerics::width(retrotransposons)) else Inf
-  orphan_hits <- cluster_orphan_hits(orphan_hits, max_provirus_len)
-  record_count("orphans",                    length(orphan_hits))
-  .orphan_parent    <- as.character(S4Vectors::mcols(orphan_hits)$Parent)
-  .orphan_oversized <- as.character(S4Vectors::mcols(orphan_hits)$oversized)
-  record_count("orphan_clusters",    length(unique(.orphan_parent)))
-  record_count("orphans_oversized",
-               length(unique(.orphan_parent[.orphan_oversized == "True"])))
+  orphan_hits <- build_orphan_tier(gr_global, retrotransposons, opts$orphan_chain_gap)
 
   # NOTE: the composite ERV "assembly" tier is no longer built here. It is now a
   # view of the genus-classified loci produced by the taxonomy_classify stage
@@ -268,9 +281,9 @@ main <- function(args) {
   track_exporter(gr_virus,               args$original_ranges,          gen_ver)
 
   # Orphan tier: orphan hits exported with the same probe=/label= GFF3
-  # attributes as the valid track PLUS a synthetic Parent= from proximity
-  # clustering (cluster_orphan_hits) - so the classifier's build_loci groups them
-  # into single non-overlapping multi-gene orphan loci, like LTR-flanked proviruses.
+  # attributes as the valid track PLUS the synthetic Parent= of their chain and
+  # n_segments= (build_orphan_tier), so the classifier's build_loci groups them
+  # into non-overlapping orphan proviruses, like LTR-flanked ones.
   track_exporter(orphan_hits,        args$orphans_ranges,         gen_ver)
 
   track_exporter(element_hits,         args$element_hits_ranges,         gen_ver)
@@ -327,7 +340,7 @@ main <- function(args) {
 
   log_ok("%s element hits, %s orphan loci, from %s filtered hits",
          format(length(element_hits), big.mark = ","),
-         format(.counts[["orphan_clusters"]], big.mark = ","),
+         format(.counts[["orphan_chains"]], big.mark = ","),
          format(.counts[["filtered_blast_hits"]], big.mark = ","))
 }
 

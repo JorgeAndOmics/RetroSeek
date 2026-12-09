@@ -112,6 +112,10 @@ read_pipeline_options <- function(config) {
     identity_threshold  = as.numeric(config$parameters$identity_threshold %||% 0),
     ltr_resize          = as.numeric(config$parameters$ltr_resize         %||% 0),
     merge_option        = config$parameters$merge_option %||% "virus",
+    # Largest gap (bp) across which neighbouring orphan clusters join into one
+    # provirus (ADR-027). 3000 covers 93 to 99% of the gaps between hits inside
+    # LTR-flanked proviruses on the model genomes; 0 = overlap only (ADR-010).
+    orphan_chain_gap    = as.numeric(config$parameters$orphan_chain_gap %||% 3000),
     # Which probes are main: membership only (ADR-022). The launcher's preflight
     # rejects a repeated name; unique() covers a run that bypasses the launcher.
     main_probes         = unique(config$parameters$main_probes),

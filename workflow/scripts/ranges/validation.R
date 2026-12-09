@@ -93,6 +93,110 @@ cluster_orphan_hits <- function(orphan_hits, max_provirus_len = Inf) {
 }
 
 
+# Join neighbouring orphan overlap clusters into one provirus (ADR-027). Overlap
+# clustering leaves gag, pol and env of one degraded provirus as separate loci,
+# because they sit side by side without overlapping. A cluster joins the chain
+# before it when all of these hold:
+#   - same sequence and same strand (a cluster's strand is its hits' majority
+#     strand; a tie never chains);
+#   - at most `max_gap` bases between them;
+#   - no LTR element (either strand) in between: a chain must not bridge an
+#     LTR-flanked provirus;
+#   - the chain stays within `max_provirus_len` (the widest LTR element of the
+#     genome); reaching it starts a new chain.
+# Only the cluster directly before is compared: skipping an opposite-strand cluster
+# would make the chain overlap that cluster's locus.
+# Gene order is deliberately NOT a condition: `canonical_order` stays a result
+# that can disagree, and its excess over the LTR-flanked rate measures wrong joins.
+#
+# Input: hits carrying cluster_orphan_hits' `Parent` and `oversized`. Output: the
+# same hits in the same order, `Parent` rewritten to `orphan_<seqname>_<start of
+# chain>` and a new integer `n_segments` (clusters in the chain; 1 = no join).
+# max_gap = 0 returns the overlap clusters unchanged (they never touch).
+chain_orphan_clusters <- function(orphan_hits, retrotransposons, max_gap,
+                                  max_provirus_len = Inf) {
+  if (length(orphan_hits) == 0L) {
+    S4Vectors::mcols(orphan_hits)$n_segments <- integer(0)
+    return(orphan_hits)
+  }
+  clusters <- .orphan_cluster_table(orphan_hits)
+  joins    <- .joins_previous(clusters, retrotransposons, max_gap)
+  first    <- .chain_first_cluster(clusters, joins, max_provirus_len)
+  chain_parent <- sprintf("orphan_%s_%d", clusters$seqname, clusters$start[first])
+  n_segments   <- as.integer(table(first)[as.character(first)])
+
+  cluster_ids <- as.character(S4Vectors::mcols(orphan_hits)$Parent)
+  hit_cluster <- match(cluster_ids, clusters$parent)
+  S4Vectors::mcols(orphan_hits)$Parent     <- chain_parent[hit_cluster]
+  S4Vectors::mcols(orphan_hits)$n_segments <- n_segments[hit_cluster]
+  orphan_hits
+}
+
+
+# One row per overlap cluster (its `Parent`): sequence, span and majority strand
+# ("*" on a tie), sorted along each sequence.
+.orphan_cluster_table <- function(hits) {
+  parent <- as.character(S4Vectors::mcols(hits)$Parent)
+  strand <- as.character(GenomicRanges::strand(hits))
+  plus   <- tapply(strand == "+", parent, sum)
+  minus  <- tapply(strand == "-", parent, sum)
+  clusters <- data.frame(
+    parent  = names(plus),
+    seqname = as.character(tapply(as.character(GenomicRanges::seqnames(hits)), parent,
+                                  function(x) x[1])),
+    start   = as.integer(tapply(BiocGenerics::start(hits), parent, min)),
+    end     = as.integer(tapply(BiocGenerics::end(hits), parent, max)),
+    strand  = ifelse(plus > minus, "+", ifelse(minus > plus, "-", "*")),
+    stringsAsFactors = FALSE
+  )
+  clusters[order(clusters$seqname, clusters$start), , drop = FALSE]
+}
+
+
+# Whether each cluster may join the one before it (rules above; the gap is the
+# number of bases between them). The first cluster never does.
+.joins_previous <- function(clusters, retrotransposons, max_gap) {
+  prev <- c(NA_integer_, seq_len(nrow(clusters) - 1L))
+  gap  <- clusters$start - clusters$end[prev] - 1L
+  near <- !is.na(prev) &
+    clusters$seqname == clusters$seqname[prev] &
+    clusters$strand != "*" &
+    clusters$strand == clusters$strand[prev] &
+    gap <= max_gap
+  near & !.element_in_gap(clusters, prev, near, retrotransposons)
+}
+
+
+# TRUE where an LTR element overlaps the gap between a cluster and the one
+# before it. Only rows in `check` are tested; the rest are FALSE.
+.element_in_gap <- function(clusters, prev, check, retrotransposons) {
+  blocked <- rep(FALSE, nrow(clusters))
+  if (!any(check) || length(retrotransposons) == 0L) return(blocked)
+  gaps <- GenomicRanges::GRanges(
+    clusters$seqname[check],
+    IRanges::IRanges(clusters$end[prev[check]] + 1L, clusters$start[check] - 1L)
+  )
+  shared <- share_seqlevels(gaps, retrotransposons)
+  blocked[check] <- IRanges::overlapsAny(shared$a, shared$b, ignore.strand = TRUE)
+  blocked
+}
+
+
+# Index of the first cluster of each cluster's chain. A cluster starts a new chain
+# unless it joins the previous one AND the chain would stay within the cap.
+# Sequential on purpose: the cap depends on where the current chain began.
+.chain_first_cluster <- function(clusters, joins, max_provirus_len) {
+  first <- seq_len(nrow(clusters))
+  for (i in seq_len(nrow(clusters))[-1L]) {
+    if (!joins[i]) next
+    chain_start <- first[i - 1L]
+    width_if_joined <- clusters$end[i] - clusters$start[chain_start] + 1L
+    if (width_if_joined <= max_provirus_len) first[i] <- chain_start
+  }
+  first
+}
+
+
 # Annotate every candidate (LTR-flanked) hit WITHOUT discarding any. Emits one
 # mcols column:
 #

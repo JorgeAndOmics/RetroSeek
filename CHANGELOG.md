@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Orphan provirus assembly** (ADR-027): neighbouring orphan pieces on one
+  strand, at most `parameters.orphan_chain_gap` bases apart (default 3,000) with
+  no LTR element between them, join into one orphan locus. A degraded provirus
+  was reported as about 4 to 5 single-gene loci; it is now one locus with its
+  structure class, mosaic call and gene order. New column `n_segments` in the
+  loci tables and `catalog.csv`; `orphan_chains` in the ranges counts table.
+  `orphan_chain_gap: 0` restores the overlap-only grouping.
+
 - **Placement weight floor** (ADR-025): `classification.placement_min_weight`
   lets a phylogenetic placement win over the gene's blastx call only at or above
   that placement weight (aLWR). Default 0 keeps today's behaviour; weak
