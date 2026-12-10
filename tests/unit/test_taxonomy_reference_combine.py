@@ -1,0 +1,146 @@
+"""Unit tests for combining the NCBI reference with the curated set (ADR-029).
+
+The NCBI part is fetched once and pinned; the curated part is committed. The
+combined package must hold both, refuse anything that would make a protein or a
+taxon ambiguous, and record where each part came from.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+import taxonomy_reference_combine as trc
+
+from log import PipelineError
+
+NCBI_CSV = (
+    "accession,taxon,gene,defline\n"
+    "NP_1.1,Gammaretrovirus,POL,pol protein [Murine leukemia virus]\n"
+)
+NCBI_TAXONOMY = (
+    "name\tparent\trank\n"
+    "Retroviridae\t\tfamily\n"
+    "Orthoretrovirinae\tRetroviridae\tsubfamily\n"
+    "Gammaretrovirus\tOrthoretrovirinae\tgenus\n"
+)
+CURATED_CSV = (
+    "accession,taxon,gene,defline\n"
+    "CAA73251.1,ERV-L,POL,Pro-Pol-dUTPase polyprotein [MuERV-L]\n"
+)
+
+
+def _write(path: Path, text: str) -> Path:
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+@pytest.fixture
+def inputs(tmp_path: Path) -> dict:
+    """A one-protein NCBI package and a one-protein curated set."""
+    ncbi = tmp_path / "ncbi"
+    ncbi.mkdir()
+    _write(ncbi / "retro_reference.faa", ">NP_1.1\nMKVL\n")
+    _write(ncbi / "retro_reference.csv", NCBI_CSV)
+    _write(ncbi / "taxonomy.tsv", NCBI_TAXONOMY)
+    _write(ncbi / "manifest.yaml", "total_proteins: 1\n")
+    return {
+        "ncbi_dir": ncbi,
+        "curated": trc.CuratedFiles(
+            faa=_write(tmp_path / "curated.faa", ">CAA73251.1\nMRGG\n"),
+            csv=_write(tmp_path / "curated.csv", CURATED_CSV),
+            taxonomy=_write(
+                tmp_path / "curated_taxonomy.tsv",
+                "name\tparent\trank\nERV-L\tRetroviridae\tgenus\n",
+            ),
+            erv_class=_write(
+                tmp_path / "erv_class.tsv", "genus\terv_class\nERV-L\tClass III\n"
+            ),
+        ),
+        "out_dir": tmp_path / "combined",
+    }
+
+
+class TestCombine:
+    def test_both_parts_reach_the_combined_package(self, inputs) -> None:
+        trc.combine(**inputs)
+        out = inputs["out_dir"]
+        faa = (out / "retro_reference.faa").read_text(encoding="utf-8")
+        assert ">NP_1.1" in faa
+        assert ">CAA73251.1" in faa
+        csv_lines = (
+            (out / "retro_reference.csv").read_text(encoding="utf-8").splitlines()
+        )
+        assert csv_lines[0] == "accession,taxon,gene,defline"
+        assert [line.split(",")[1] for line in csv_lines[1:]] == [
+            "Gammaretrovirus",
+            "ERV-L",
+        ]
+
+    def test_the_curated_taxon_joins_the_taxonomy(self, inputs) -> None:
+        trc.combine(**inputs)
+        rows = (
+            (inputs["out_dir"] / "taxonomy.tsv")
+            .read_text(encoding="utf-8")
+            .splitlines()
+        )
+        assert rows[-1] == "ERV-L\tRetroviridae\tgenus"
+        assert len(rows) == 5  # header, three NCBI rows, one curated
+
+    def test_erv_classes_are_copied(self, inputs) -> None:
+        trc.combine(**inputs)
+        copied = (inputs["out_dir"] / "erv_class.tsv").read_text(encoding="utf-8")
+        assert "ERV-L\tClass III" in copied
+
+    def test_the_manifest_names_both_sources(self, inputs) -> None:
+        trc.combine(**inputs)
+        manifest = (inputs["out_dir"] / "manifest.yaml").read_text(encoding="utf-8")
+        assert "total_proteins: 2" in manifest
+        assert "ncbi_proteins: 1" in manifest
+        assert "  ERV-L: 1" in manifest
+        assert "reference_csv_md5:" in manifest
+
+
+class TestRefusals:
+    def test_an_accession_in_both_parts_is_refused(self, inputs) -> None:
+        _write(inputs["curated"].csv, NCBI_CSV.replace("Gammaretrovirus", "ERV-L"))
+        _write(inputs["curated"].faa, ">NP_1.1\nMKVL\n")
+        with pytest.raises(PipelineError, match=r"NP_1\.1"):
+            trc.combine(**inputs)
+
+    def test_a_curated_row_without_a_sequence_is_refused(self, inputs) -> None:
+        _write(inputs["curated"].faa, ">SOMETHING_ELSE\nMRGG\n")
+        with pytest.raises(PipelineError, match=r"CAA73251\.1"):
+            trc.combine(**inputs)
+
+    def test_a_taxon_ncbi_already_has_is_refused(self, inputs) -> None:
+        _write(
+            inputs["curated"].taxonomy,
+            "name\tparent\trank\nGammaretrovirus\tRetroviridae\tgenus\n",
+        )
+        with pytest.raises(PipelineError, match="Gammaretrovirus"):
+            trc.combine(**inputs)
+
+    def test_a_parent_missing_from_the_taxonomy_is_refused(self, inputs) -> None:
+        _write(
+            inputs["curated"].taxonomy,
+            "name\tparent\trank\nERV-L\tSpumaretrovirinae\tgenus\n",
+        )
+        with pytest.raises(PipelineError, match="Spumaretrovirinae"):
+            trc.combine(**inputs)
+
+    def test_a_curated_taxon_missing_from_the_taxonomy_is_refused(self, inputs) -> None:
+        _write(inputs["curated"].csv, CURATED_CSV.replace("ERV-L", "ERV-K"))
+        with pytest.raises(PipelineError, match="ERV-K"):
+            trc.combine(**inputs)
+
+
+def test_the_committed_curated_set_is_consistent() -> None:
+    """The files in data/config pass the same checks the rule applies."""
+    config = Path(__file__).resolve().parents[2] / "data" / "config"
+    rows = trc.read_csv_rows(config / "curated_reference.csv")
+    trc.check_sequences(rows, trc.fasta_ids(config / "curated_reference.faa"))
+    assert {r["taxon"] for r in rows} == {"ERV-L"}
+    # ERV-L carries no gene of its own: a gene only one taxon has would call
+    # that taxon on its own (auto_diagnostic in the classifier).
+    assert {r["gene"] for r in rows} <= {"POL", "GAG"}

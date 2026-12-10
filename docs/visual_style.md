@@ -37,6 +37,7 @@ rows); plotting code asks those two files instead of deciding for itself.
 | purple | `#AA4499` | *Lentivirus* |
 | olive | `#999933` | *Alpharetrovirus* |
 | cyan | `#88CCEE` | *Deltaretrovirus* |
+| dark stone | `#5E4B3C` | ERV-L (Class III, endogenous only; ADR-029), darker than every foamy-virus shade |
 
 Neutrals: light grey `#DDDDDD` for "Other" and anything not resolved, mid grey
 `#BBBBBB` for higher ranks and for the unselected half of a two-way split, ink
@@ -49,7 +50,8 @@ Neutrals: light grey `#DDDDDD` for "Other" and anything not resolved, mid grey
   and a monoLTR at an orphan are teal; a solo LTR is rose.
 - **Viral genera** keep one colour each everywhere. The spumavirus genera are rare
   in mammals and form their own subfamily, so they share a stone hue in fixed
-  shades (a genus keeps its shade whichever others share the page). Higher ranks
+  shades (a genus keeps its shade whichever others share the page). ERV-L, the
+  endogenous Class III lineage, takes a darker stone of its own. Higher ranks
   (*Orthoretrovirinae*, *Retroviridae*) are mid grey; unassigned and unclassified
   loci are light grey.
 - **ERV classes** wear the colour of the genus they resemble: Class I

@@ -107,8 +107,14 @@ PATH_DICT["TBLASTN_PICKLE_DIR"] = (PATH_DICT["PICKLE_DIR"] / "tblastn").resolve(
 PATH_DICT["TAXONOMY_REFERENCE_DIR"] = (
     PATH_DICT["DATA_DIR"] / "taxonomy_reference"
 ).resolve()
+# What the classifier reads (ADR-029): the NCBI package above plus the curated
+# proteins in data/config, combined by a local rule so that editing the curated
+# set never re-runs the network fetch. The placement trees are built from it.
+PATH_DICT["TAXONOMY_COMBINED_DIR"] = (
+    PATH_DICT["TAXONOMY_REFERENCE_DIR"] / "combined"
+).resolve()
 PATH_DICT["TAXONOMY_TREES_DIR"] = (
-    PATH_DICT["TAXONOMY_REFERENCE_DIR"] / "trees"
+    PATH_DICT["TAXONOMY_COMBINED_DIR"] / "trees"
 ).resolve()
 
 # === Results - Tables ===

@@ -1542,13 +1542,49 @@ rule taxonomy_reference:
         '''
 
 
+# The reference the classifier reads (ADR-029): the pinned NCBI package plus the
+# curated proteins committed in data/config (ERV-L, which RefSeq does not hold).
+# Local and quick; the curated files are inputs, so editing them re-runs only
+# this step and what reads it, never the network fetch above.
+_REF_COMBINED = defaults.PATH_DICT['TAXONOMY_COMBINED_DIR']
+rule taxonomy_reference_combined:
+    input:
+        ncbi_faa         = rules.taxonomy_reference.output.faa,
+        ncbi_csv         = rules.taxonomy_reference.output.csv,
+        ncbi_taxonomy    = rules.taxonomy_reference.output.taxonomy,
+        ncbi_manifest    = rules.taxonomy_reference.output.manifest,
+        curated_faa      = os.path.join(defaults.PATH_DICT['CONFIG_DIR'], 'curated_reference.faa'),
+        curated_csv      = os.path.join(defaults.PATH_DICT['CONFIG_DIR'], 'curated_reference.csv'),
+        curated_taxonomy = os.path.join(defaults.PATH_DICT['CONFIG_DIR'], 'curated_taxonomy.tsv'),
+        erv_class        = os.path.join(defaults.PATH_DICT['CONFIG_DIR'], 'erv_class.tsv')
+    output:
+        faa       = os.path.join(_REF_COMBINED, 'retro_reference.faa'),
+        csv       = os.path.join(_REF_COMBINED, 'retro_reference.csv'),
+        taxonomy  = os.path.join(_REF_COMBINED, 'taxonomy.tsv'),
+        erv_class = os.path.join(_REF_COMBINED, 'erv_class.tsv'),
+        manifest  = os.path.join(_REF_COMBINED, 'manifest.yaml')
+    params:
+        ncbi_dir = defaults.PATH_DICT['TAXONOMY_REFERENCE_DIR'],
+        out_dir  = _REF_COMBINED
+    threads: 1
+    log:
+        job_log('taxonomy_reference_combined', 'all')
+    shell:
+        '''
+        PYTHONPATH=scripts python scripts/taxonomy/taxonomy_reference_combine.py --log {log:q} \
+            --ncbi-dir {params.ncbi_dir:q} --out-dir {params.out_dir:q} \
+            --curated-faa {input.curated_faa:q} --curated-csv {input.curated_csv:q} \
+            --curated-taxonomy {input.curated_taxonomy:q} --erv-class {input.erv_class:q}
+        '''
+
+
 # Per-placement-gene tree package (MAFFT -> IQ-TREE -> raxml-ng --evaluate ->
 # hmmbuild -> taxon map). Seeded from parameters.seed for byte-reproducible trees.
 rule taxonomy_reference_trees_setup:
     input:
-        faa      = rules.taxonomy_reference.output.faa,
-        csv      = rules.taxonomy_reference.output.csv,
-        taxonomy = rules.taxonomy_reference.output.taxonomy
+        faa      = rules.taxonomy_reference_combined.output.faa,
+        csv      = rules.taxonomy_reference_combined.output.csv,
+        taxonomy = rules.taxonomy_reference_combined.output.taxonomy
     output:
         afa        = os.path.join(defaults.PATH_DICT['TAXONOMY_TREES_DIR'], '{gene}.afa'),
         treefile   = os.path.join(defaults.PATH_DICT['TAXONOMY_TREES_DIR'], '{gene}.treefile'),
@@ -1557,7 +1593,7 @@ rule taxonomy_reference_trees_setup:
         hmm        = os.path.join(defaults.PATH_DICT['TAXONOMY_TREES_DIR'], '{gene}.hmm'),
         taxon      = os.path.join(defaults.PATH_DICT['TAXONOMY_TREES_DIR'], '{gene}.taxon.tsv')
     params:
-        ref_dir = defaults.PATH_DICT['TAXONOMY_REFERENCE_DIR'],
+        ref_dir = _REF_COMBINED,
         seed    = _TAX_SEED
     wildcard_constraints:
         gene = "[A-Za-z0-9]+"
@@ -1576,7 +1612,7 @@ rule taxonomy_reference_trees:
     input:
         expand(os.path.join(defaults.PATH_DICT['TAXONOMY_TREES_DIR'], '{gene}.raxml.bestTree'),
                gene=_PLACEMENT_GENES),
-        rules.taxonomy_reference.output.manifest
+        rules.taxonomy_reference_combined.output.manifest
 
 
 rule taxonomy_classify_setup:
@@ -1586,10 +1622,10 @@ rule taxonomy_classify_setup:
         domains   = rules.domain_scanner_setup.output.parquet,
         scanned   = rules.domain_scanner_setup.output.scanned,
         dom_class = defaults.PFAM_DOMAIN_CLASSES,
-        faa       = rules.taxonomy_reference.output.faa,
-        csv       = rules.taxonomy_reference.output.csv,
-        taxonomy  = rules.taxonomy_reference.output.taxonomy,
-        erv_class = rules.taxonomy_reference.output.erv_class,
+        faa       = rules.taxonomy_reference_combined.output.faa,
+        csv       = rules.taxonomy_reference_combined.output.csv,
+        taxonomy  = rules.taxonomy_reference_combined.output.taxonomy,
+        erv_class = rules.taxonomy_reference_combined.output.erv_class,
         trees     = expand(os.path.join(defaults.PATH_DICT['TAXONOMY_TREES_DIR'], '{gene}.raxml.bestTree'),
                            gene=_PLACEMENT_GENES)
     output:
@@ -1607,7 +1643,7 @@ rule taxonomy_classify_setup:
             gene=_PLACEMENT_GENES, ext=['jplace', 'labelled.newick']
         )
     params:
-        ref_dir         = defaults.PATH_DICT['TAXONOMY_REFERENCE_DIR'],
+        ref_dir         = _REF_COMBINED,
         main_probes     = _MAIN_PROBES,
         gene_priority   = _GENE_PRIORITY,
         gene_order      = _GENE_ORDER,
@@ -1680,10 +1716,10 @@ rule taxonomy_orphans_setup:
         domains   = rules.domain_scanner_setup.output.parquet,
         scanned   = rules.domain_scanner_setup.output.scanned,
         dom_class = defaults.PFAM_DOMAIN_CLASSES,
-        faa       = rules.taxonomy_reference.output.faa,
-        csv       = rules.taxonomy_reference.output.csv,
-        taxonomy  = rules.taxonomy_reference.output.taxonomy,
-        erv_class = rules.taxonomy_reference.output.erv_class,
+        faa       = rules.taxonomy_reference_combined.output.faa,
+        csv       = rules.taxonomy_reference_combined.output.csv,
+        taxonomy  = rules.taxonomy_reference_combined.output.taxonomy,
+        erv_class = rules.taxonomy_reference_combined.output.erv_class,
         trees     = expand(os.path.join(defaults.PATH_DICT['TAXONOMY_TREES_DIR'], '{gene}.raxml.bestTree'),
                            gene=_PLACEMENT_GENES)
     output:
@@ -1700,7 +1736,7 @@ rule taxonomy_orphans_setup:
             gene=_PLACEMENT_GENES, ext=['jplace', 'labelled.newick']
         )
     params:
-        ref_dir         = defaults.PATH_DICT['TAXONOMY_REFERENCE_DIR'],
+        ref_dir         = _REF_COMBINED,
         main_probes     = _MAIN_PROBES,
         gene_priority   = _GENE_PRIORITY,
         gene_order      = _GENE_ORDER,
@@ -1775,7 +1811,7 @@ rule taxonomy_tree_layout_setup:
     params:
         parquet_dir  = defaults.PATH_DICT['TAXONOMY_TABLES_PARQUET_DIR'],
         out_dir      = defaults.PATH_DICT['TAXONOMY_TREE_COORDS_DIR'],
-        taxonomy_tsv = os.path.join(defaults.PATH_DICT['TAXONOMY_REFERENCE_DIR'], 'taxonomy.tsv')
+        taxonomy_tsv = os.path.join(_REF_COMBINED, 'taxonomy.tsv')
     log:
         job_log('taxonomy_tree_layout', 'all')
     shell:

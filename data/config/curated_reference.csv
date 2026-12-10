@@ -1,0 +1,4 @@
+accession,taxon,gene,defline
+CAA73251.1,ERV-L,POL,"Pro-Pol-dUTPase polyprotein, partial [MuERV-L]"
+CAA73250.1,ERV-L,GAG,Gag polyprotein [MuERV-L]
+X89211.1_pol,ERV-L,POL,"pol, translated from the annotated pseudo CDS join, stop codons as X [HERV-L]"

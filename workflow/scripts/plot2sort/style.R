@@ -131,6 +131,12 @@ div_colours <- function(n) {
     "Bovispumavirus", "Prosimiispumavirus")
 )
 
+# ERV-L (ADR-029) is not an ICTV genus: an endogenous Class III lineage, the
+# foamy viruses' kin. It wears the stone family, darker than any foamy shade, so
+# it reads as Class III and still stands apart from the foamy genera it is most
+# often confused with.
+.ERVL_COLOUR <- "#5E4B3C"
+
 # ERV classes (Jern/Blomberg) are defined by the genus they resemble, so each
 # wears that genus's colour: Class I gamma-like, II beta-like, III spumaviral.
 .ERV_CLASS_COLOUR <- c(
@@ -140,7 +146,8 @@ div_colours <- function(n) {
 )
 
 # Fixed colours for any set of taxon names, in any plot. Orthoretrovirus genera
-# get their own colour, spumaviruses their fixed shade; everything else (higher
+# get their own colour, spumaviruses their fixed shade, ERV-L its own dark stone;
+# everything else (higher
 # ranks, unresolved, Other) is grey. The colour of a name never depends on which
 # other names share the plot.
 taxon_colours <- function(taxa) {
@@ -152,6 +159,7 @@ taxon_colours <- function(taxa) {
   out[spuma] <- .SPUMA_SHADES[[length(.SPUMA_SHADES)]]
   known <- taxa %in% names(.SPUMA_COLOUR)
   out[known] <- .SPUMA_COLOUR[taxa[known]]
+  out[taxa == "ERV-L"] <- .ERVL_COLOUR
   higher <- taxa %in% c("Orthoretrovirinae", "Spumaretrovirinae", "Retroviridae")
   out[higher] <- .GREY_MID
   out
