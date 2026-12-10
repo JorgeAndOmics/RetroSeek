@@ -95,7 +95,7 @@ All paths are under the run's results folder
 | **Plots** (5 PNGs) | `results/plots/taxonomy/` | The figures for your talk - see Section 6. |
 | **Per-locus table** (the headline data) | `results/tables/taxonomy_classification/<genome>.loci.csv` | Each locus: `genus_call`, `rank`, `confidence`, `method`, `is_mosaic`, `mosaic_composition`, `erv_class`, per-gene calls. Open in Excel/R. |
 | **Genome browser track** | `results/tracks/taxonomy/<genome>.gff3` (+ `.bed`) | Load in **IGV** to show genus calls in genome context, colour-by-genus. |
-| **Reference provenance** | `data/taxonomy_reference/manifest.yaml` | Cite which reference snapshot was used (genera + counts). |
+| **Reference provenance** | `data/taxonomy_reference/combined/manifest.yaml` | Cite which reference snapshot was used: protein counts, the curated taxa, and a fingerprint of every input (ADR-029). The NCBI part's own manifest sits one folder up. |
 
 ---
 

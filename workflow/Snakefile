@@ -1509,6 +1509,8 @@ _PROBE_CSV = config['input']['probe_csv']
 
 
 # Build the reference package: taxon-comprehensive proteins + accession->taxon/gene
+# (Its erv_class.tsv copy is no longer read: the classifier reads the one in
+# combined/, below. It stays because changing this rule would re-run the fetch.)
 # table (Entrez), NCBI-derived taxonomy.tsv, the curated erv_class.tsv (copied from
 # the tracked source), and a provenance manifest. Network rule; build-once cache,
 # rebuilt only if outputs are missing (mirrors pfam_hmm_downloader).

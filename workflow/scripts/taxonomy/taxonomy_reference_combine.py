@@ -11,9 +11,10 @@
 # this local step, never the network fetch, which would not return the same
 # proteins twice.
 #
-# Fails (PipelineError) on anything that would make a call ambiguous: a protein
-# in both parts, a curated row without a sequence, a curated taxon NCBI already
-# has, or a curated taxon with no place in the taxonomy.
+# Fails (PipelineError) on anything that would make a call ambiguous or blank: a
+# protein in both parts, a curated row without exactly one sequence, a curated
+# taxon NCBI already has, a curated taxon with no place in the taxonomy or no
+# ERV class.
 # =============================================================================
 
 """Combine the pinned NCBI reference with the committed curated proteins."""
@@ -55,9 +56,16 @@ class CuratedFiles:
 
 
 def read_csv_rows(path: Path) -> list[dict[str, str]]:
-    """The rows of a reference table (accession, taxon, gene, defline)."""
+    """The rows of a reference table; its columns must be exactly REFERENCE_COLUMNS."""
     with path.open(encoding="utf-8", newline="") as fh:
-        return list(csv.DictReader(fh))
+        reader = csv.DictReader(fh)
+        rows = list(reader)
+    if reader.fieldnames != REFERENCE_COLUMNS:
+        raise PipelineError(
+            f"{path.name} has columns {reader.fieldnames}, expected {REFERENCE_COLUMNS}.",
+            hint=FIX_CURATED,
+        )
+    return rows
 
 
 def read_tsv_rows(path: Path) -> list[dict[str, str]]:
@@ -69,21 +77,26 @@ def read_tsv_rows(path: Path) -> list[dict[str, str]]:
 def fasta_ids(path: Path) -> list[str]:
     """The sequence ids of a FASTA file: the first word of each header."""
     with path.open(encoding="utf-8") as fh:
-        return [line[1:].split()[0] for line in fh if line.startswith(">")]
+        headers = [line[1:].split() for line in fh if line.startswith(">")]
+    if not all(headers):
+        raise PipelineError(f"{path.name} has an empty FASTA header.", hint=FIX_CURATED)
+    return [words[0] for words in headers]
+
+
+def _repeated(values: list[str]) -> list[str]:
+    return sorted(v for v, n in Counter(values).items() if n > 1)
 
 
 def check_sequences(rows: list[dict[str, str]], ids: list[str]) -> None:
-    """Every table row has exactly one sequence, and every sequence a row."""
+    """Every table row has exactly one sequence, and every sequence one row."""
     named = [r["accession"] for r in rows]
-    missing = sorted(set(named) - set(ids))
-    unlisted = sorted(set(ids) - set(named))
-    repeated = sorted(a for a, n in Counter(ids + named).items() if n > 2)
-    if missing or unlisted or repeated:
-        raise PipelineError(
-            f"Curated proteins and their table disagree: no sequence for {missing}, "
-            f"no table row for {unlisted}, listed twice: {repeated}.",
-            hint=FIX_CURATED,
-        )
+    problems = {
+        "no sequence for": sorted(set(named) - set(ids)),
+        "no table row for": sorted(set(ids) - set(named)),
+        "two sequences for": _repeated(ids),
+        "two table rows for": _repeated(named),
+    }
+    _raise_if_any("Curated proteins and their table disagree", problems)
 
 
 def check_no_shared_accessions(
@@ -91,11 +104,7 @@ def check_no_shared_accessions(
 ) -> None:
     """A protein must belong to one part, or its taxon would be ambiguous."""
     shared = sorted({r["accession"] for r in ncbi} & {r["accession"] for r in curated})
-    if shared:
-        raise PipelineError(
-            f"Curated proteins already in the NCBI reference: {shared}.",
-            hint=FIX_CURATED,
-        )
+    _raise_if_any("Curated proteins clash with NCBI", {"already in NCBI": shared})
 
 
 def merge_taxonomy(
@@ -103,18 +112,47 @@ def merge_taxonomy(
     curated: list[dict[str, str]],
     curated_taxa: set[str],
 ) -> list[dict[str, str]]:
-    """The NCBI taxonomy plus the curated taxa, each under a known parent."""
-    known = {r["name"] for r in ncbi}
-    clash = sorted(r["name"] for r in curated if r["name"] in known)
-    orphaned = sorted(r["parent"] for r in curated if r["parent"] not in known)
-    unplaced = sorted(curated_taxa - known - {r["name"] for r in curated})
-    if clash or orphaned or unplaced:
-        raise PipelineError(
-            f"Curated taxonomy does not fit the NCBI one: already there {clash}, "
-            f"unknown parents {orphaned}, taxa with no row {unplaced}.",
-            hint=FIX_CURATED,
-        )
+    """The NCBI taxonomy plus the curated taxa, each placed once under a known parent.
+
+    A curated taxon may sit under an NCBI node or under another curated taxon, but
+    must not be an NCBI taxon itself: its proteins would then mix with RefSeq's.
+    """
+    ncbi_names = {r["name"] for r in ncbi}
+    curated_names = [r["name"] for r in curated]
+    known = ncbi_names | set(curated_names)
+    problems = {
+        "already in NCBI": sorted((set(curated_names) | curated_taxa) & ncbi_names),
+        "listed twice": _repeated(curated_names),
+        "unknown parent": sorted(
+            r["parent"] for r in curated if r["parent"] not in known
+        ),
+        "no taxonomy row": sorted(curated_taxa - known),
+    }
+    _raise_if_any("Curated taxonomy does not fit the NCBI one", problems)
     return ncbi + curated
+
+
+def check_erv_classes(erv_class: Path, curated_taxa: set[str]) -> None:
+    """Every curated taxon has an ERV class, or its loci would get a blank one."""
+    classed = {r["genus"] for r in read_tsv_rows(erv_class)}
+    _raise_if_any(
+        "ERV classes incomplete", {"no ERV class for": sorted(curated_taxa - classed)}
+    )
+
+
+def _raise_if_any(what: str, problems: dict[str, list[str]]) -> None:
+    """One error naming every problem found, or nothing when all lists are empty."""
+    found = [f"{label} {items}" for label, items in problems.items() if items]
+    if found:
+        raise PipelineError(f"{what}: {'; '.join(found)}.", hint=FIX_CURATED)
+
+
+def _concatenate_fasta(parts: list[Path], out: Path) -> None:
+    """Join FASTA files so a part without a final newline never fuses two records."""
+    texts = [p.read_text(encoding="utf-8") for p in parts]
+    out.write_text(
+        "".join(t if t.endswith("\n") else t + "\n" for t in texts), encoding="utf-8"
+    )
 
 
 def _write_csv(path: Path, rows: list[dict[str, str]]) -> None:
@@ -144,19 +182,23 @@ def _md5(path: Path) -> str:
 def write_manifest(
     out: Path,
     ncbi_dir: Path,
-    curated_csv: Path,
+    curated: CuratedFiles,
     n_ncbi: int,
-    curated: list[dict[str, str]],
+    curated_rows: list[dict[str, str]],
 ) -> None:
-    """Provenance: what each part contributed, and the hash the classifier reports."""
-    by_taxon = Counter(r["taxon"] for r in curated)
+    """Provenance: a fingerprint of every input file, and what each part added."""
+    by_taxon = Counter(r["taxon"] for r in curated_rows)
     lines = [
         "# RetroSeek classification reference: NCBI part plus curated part (ADR-029)",
-        f"total_proteins: {n_ncbi + len(curated)}",
+        f"total_proteins: {n_ncbi + len(curated_rows)}",
         f"reference_csv_md5: {_md5(out / 'retro_reference.csv')}",
+        f"reference_faa_md5: {_md5(out / 'retro_reference.faa')}",
         f"ncbi_proteins: {n_ncbi}",
         f"ncbi_manifest_md5: {_md5(ncbi_dir / 'manifest.yaml')}",
-        f"curated_csv_md5: {_md5(curated_csv)}",
+        f"curated_faa_md5: {_md5(curated.faa)}",
+        f"curated_csv_md5: {_md5(curated.csv)}",
+        f"curated_taxonomy_md5: {_md5(curated.taxonomy)}",
+        f"erv_class_md5: {_md5(curated.erv_class)}",
         "curated_taxa:",
     ]
     lines += [f"  {taxon}: {n}" for taxon, n in sorted(by_taxon.items())]
@@ -169,21 +211,22 @@ def combine(ncbi_dir: Path, curated: CuratedFiles, out_dir: Path) -> None:
     curated_rows = read_csv_rows(curated.csv)
     check_sequences(curated_rows, fasta_ids(curated.faa))
     check_no_shared_accessions(ncbi_rows, curated_rows)
+    curated_taxa = {r["taxon"] for r in curated_rows}
     taxonomy = merge_taxonomy(
         read_tsv_rows(ncbi_dir / "taxonomy.tsv"),
         read_tsv_rows(curated.taxonomy),
-        {r["taxon"] for r in curated_rows},
+        curated_taxa,
     )
+    check_erv_classes(curated.erv_class, curated_taxa)
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    faa_parts = [ncbi_dir / "retro_reference.faa", curated.faa]
-    (out_dir / "retro_reference.faa").write_text(
-        "".join(p.read_text(encoding="utf-8") for p in faa_parts), encoding="utf-8"
+    _concatenate_fasta(
+        [ncbi_dir / "retro_reference.faa", curated.faa], out_dir / "retro_reference.faa"
     )
     _write_csv(out_dir / "retro_reference.csv", ncbi_rows + curated_rows)
     _write_tsv(out_dir / "taxonomy.tsv", taxonomy)
     shutil.copyfile(curated.erv_class, out_dir / "erv_class.tsv")
-    write_manifest(out_dir, ncbi_dir, curated.csv, len(ncbi_rows), curated_rows)
+    write_manifest(out_dir, ncbi_dir, curated, len(ncbi_rows), curated_rows)
 
 
 def main(argv: list[str] | None = None) -> None:

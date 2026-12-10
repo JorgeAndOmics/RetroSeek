@@ -82,6 +82,11 @@ for the placement trees. None is from a bat.
   Dfam ERV-L references on the independent RT trees, and RepeatMasker should name it
   Class III. RepeatMasker also uses Dfam, so it is not independent of the trees, only
   of the pipeline.
+- **A stale BLAST database is no longer reused.** The classifier kept the blastx
+  database in its workdir and skipped rebuilding it when one existed; the model
+  genomes still had databases from October, without ERV-L. It now rebuilds every
+  run (under a second), and `ref_version` fingerprints the sequences as well as
+  the table.
 - Editing `erv_class.tsv` now reaches the classifier: it is an input of the combine
   step. Before, the NCBI rule only copied it when the whole reference was rebuilt.
 - More curated lineages can be added the same way: rows in the three curated files,

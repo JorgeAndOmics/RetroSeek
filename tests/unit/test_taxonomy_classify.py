@@ -72,6 +72,30 @@ class TestRefMaps:
         assert axis == {"Lentivirus", "Gammaretrovirus"}
 
 
+class TestReferenceDatabase:
+    """The blastx database always matches the reference it was built from."""
+
+    def test_a_changed_reference_rebuilds_the_database(self, tmp_path: Path) -> None:
+        faa = tmp_path / "ref.faa"
+        db = tmp_path / "work" / "ref_db"
+        db.parent.mkdir()
+        faa.write_text(">A1\nMKVLAAGGHHKK\n", encoding="utf-8")
+        tcl.build_db(faa, db)
+        first = db.with_suffix(".pin").read_bytes()
+        faa.write_text(">A1\nMKVLAAGGHHKK\n>B2\nMRGGQVPLRKDL\n", encoding="utf-8")
+        tcl.build_db(faa, db)
+        assert db.with_suffix(".pin").read_bytes() != first
+
+    def test_ref_version_follows_the_sequences_too(self, tmp_path: Path) -> None:
+        (tmp_path / "retro_reference.csv").write_text(
+            "accession\nA1\n", encoding="utf-8"
+        )
+        (tmp_path / "retro_reference.faa").write_text(">A1\nMKV\n", encoding="utf-8")
+        before = tcl._ref_version(tmp_path)
+        (tmp_path / "retro_reference.faa").write_text(">A1\nMKW\n", encoding="utf-8")
+        assert tcl._ref_version(tmp_path) != before
+
+
 class TestBuildLoci:
     def test_features_group_by_parent(self) -> None:
         feats = [

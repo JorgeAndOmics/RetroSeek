@@ -134,6 +134,60 @@ class TestRefusals:
         with pytest.raises(PipelineError, match="ERV-K"):
             trc.combine(**inputs)
 
+    def test_a_curated_protein_in_an_ncbi_taxon_is_refused(self, inputs) -> None:
+        _write(inputs["curated"].csv, CURATED_CSV.replace("ERV-L", "Gammaretrovirus"))
+        with pytest.raises(PipelineError, match="Gammaretrovirus"):
+            trc.combine(**inputs)
+
+    def test_a_curated_taxon_without_an_erv_class_is_refused(self, inputs) -> None:
+        _write(inputs["curated"].erv_class, "genus\terv_class\nLentivirus\tClass II\n")
+        with pytest.raises(PipelineError, match="ERV-L"):
+            trc.combine(**inputs)
+
+    def test_a_taxonomy_row_listed_twice_is_refused(self, inputs) -> None:
+        row = "ERV-L\tRetroviridae\tgenus\n"
+        _write(inputs["curated"].taxonomy, "name\tparent\trank\n" + row + row)
+        with pytest.raises(PipelineError, match="ERV-L"):
+            trc.combine(**inputs)
+
+    def test_an_empty_fasta_header_is_refused(self, inputs) -> None:
+        _write(inputs["curated"].faa, ">CAA73251.1\nMRGG\n>\nMKK\n")
+        with pytest.raises(PipelineError, match="empty"):
+            trc.combine(**inputs)
+
+    def test_a_curated_table_with_other_columns_is_refused(self, inputs) -> None:
+        _write(
+            inputs["curated"].csv,
+            "accession,taxon,gene,defline,source\nCAA73251.1,ERV-L,POL,pol [MuERV-L],x\n",
+        )
+        with pytest.raises(PipelineError, match="source"):
+            trc.combine(**inputs)
+
+
+class TestRobustness:
+    def test_a_curated_taxon_may_sit_under_another_curated_taxon(self, inputs) -> None:
+        _write(
+            inputs["curated"].taxonomy,
+            "name\tparent\trank\nERV-L\tRetroviridae\tgenus\nMERVL\tERV-L\tspecies\n",
+        )
+        trc.combine(**inputs)
+        rows = (inputs["out_dir"] / "taxonomy.tsv").read_text(encoding="utf-8")
+        assert "MERVL\tERV-L\tspecies" in rows
+
+    def test_an_ncbi_fasta_without_a_final_newline_keeps_records_apart(
+        self, inputs
+    ) -> None:
+        _write(inputs["ncbi_dir"] / "retro_reference.faa", ">NP_1.1\nMKVL")
+        trc.combine(**inputs)
+        lines = (inputs["out_dir"] / "retro_reference.faa").read_text(encoding="utf-8")
+        assert ">CAA73251.1" in lines.splitlines()
+
+    def test_the_manifest_fingerprints_every_curated_file(self, inputs) -> None:
+        trc.combine(**inputs)
+        manifest = (inputs["out_dir"] / "manifest.yaml").read_text(encoding="utf-8")
+        for key in ("curated_faa_md5", "curated_csv_md5", "curated_taxonomy_md5"):
+            assert f"{key}:" in manifest
+
 
 def test_the_committed_curated_set_is_consistent() -> None:
     """The files in data/config pass the same checks the rule applies."""
