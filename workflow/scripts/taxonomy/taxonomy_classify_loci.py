@@ -149,8 +149,13 @@ def _chain_segments(parent: str, members: list[dict[str, str]]) -> str:
     return counts.pop()
 
 
+# Each tier numbers its loci from 0, so the letter is what keeps an id unique
+# within a genome once the tiers meet in the catalog (ADR-028).
+ID_PREFIX: dict[str, str] = {"ltr-flanked": "L", "orphan": "O"}
+
+
 def _locus(
-    index: int, seqname: str, parent: str, members: list[dict[str, str]]
+    locus_id: str, seqname: str, parent: str, members: list[dict[str, str]]
 ) -> dict[str, Any]:
     """One locus from the features that share its Parent."""
     genes = _gene_spans(members)
@@ -159,7 +164,7 @@ def _locus(
         lab.strip() for m in members for lab in m["label"].split(";") if lab.strip()
     }
     return {
-        "id": f"L{index}",
+        "id": locus_id,
         "seqname": seqname,
         "parent": parent,
         "strand": strand,
@@ -176,15 +181,16 @@ def _locus(
     }
 
 
-def build_loci(feats: list[dict[str, str]]) -> list[dict[str, Any]]:
+def build_loci(feats: list[dict[str, str]], prefix: str = "L") -> list[dict[str, Any]]:
     """Group features into LTR-element loci by their ``Parent=`` attribute; gene-partition each.
 
     Parent (the enclosing LTR_retrotransposon id) is emitted natively on the valid track by
     ``range_analysis/validation.R``. Parentless features become their own locus.
+    Ids are ``prefix`` plus the locus's position in the track (see ID_PREFIX).
     """
     groups = _group_by_parent(feats)
     return [
-        _locus(i, seqname, parent, members)
+        _locus(f"{prefix}{i}", seqname, parent, members)
         for i, ((seqname, parent), members) in enumerate(groups.items())
     ]
 
@@ -209,7 +215,8 @@ def annotate_loci_with_domains(
     from the roster is `not_scanned`.
 
     Loci are joined on `{seqname}|{parent}`, the natural key. The catalog's own
-    `L{i}` ids are positional and must never be used to join across processes.
+    ids (`L{i}`, `O{i}`) are positional and must never be used to join across
+    processes.
     """
     hits = pd.read_parquet(domains_parquet).to_dict("records")
     per_locus = summarise_domains(hits, load_classes(classes_tsv))
@@ -323,7 +330,8 @@ def classify(
     external tool fails (``run_tool``).
     """
     workdir.mkdir(parents=True, exist_ok=True)
-    loci = build_loci(parse_valid_full(gff3))  # grouped by Parent= in the valid track
+    # grouped by Parent= in the valid track
+    loci = build_loci(parse_valid_full(gff3), prefix=ID_PREFIX[source])
     if domains_parquet and domain_classes and scanned_txt:
         annotate_loci_with_domains(loci, domains_parquet, domain_classes, scanned_txt)
     fna, hits_path = _search_regions(loci, genome, ref_dir, workdir, evalue, threads)
@@ -1127,6 +1135,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--source",
         default="ltr-flanked",
+        choices=tuple(ID_PREFIX),
         help="provenance stamp for every record ('ltr-flanked' LTR loci vs "
         "recovered 'orphan'). Lets downstream union/report split the two tiers.",
     )
