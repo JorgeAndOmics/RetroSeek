@@ -139,6 +139,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Solo tree views no longer crash on a genome without solo LTRs.** The
+  solo-only tree is skipped when fewer than three solo tips exist, before any
+  pruning (Bio.Phylo cannot prune the last tip, which by then is the root).
+
 - **Figure review of the model-5 PDFs** (about 160 distinct pages read):
   - Key pages list every page, in columns when there are many (the segment
     PDFs lost their last page off the bottom of the list).

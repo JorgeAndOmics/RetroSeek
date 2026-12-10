@@ -98,6 +98,14 @@ def test_the_solo_only_tree_is_none_when_too_few_solos() -> None:
     assert tree_families.solo_only_tree(tree) is None
 
 
+def test_the_solo_only_tree_is_none_when_there_are_no_solos() -> None:
+    """Pruning every tip would reach the root, which Bio.Phylo cannot prune."""
+    tree = Phylo.read(
+        StringIO("((FLANK__a_L:1,FLANK__a_R:1):1,FLANK__b_L:1);"), "newick"
+    )
+    assert tree_families.solo_only_tree(tree) is None
+
+
 def test_showcase_picks_both_kinds_and_skips_tiny_families() -> None:
     """Families under three tips are not worth drawing as a tree of their own."""
     newick = (
