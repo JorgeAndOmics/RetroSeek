@@ -73,6 +73,19 @@ for the placement trees. None is from a bat.
   Class III should move to ERV-L. The validation predicts about 114 + 53 on the
   model genomes. `taxon_call`, `segment`, `erv_class` and `nearest_virus` change for
   those loci; `ref_version` changes for every locus.
+- **Measured on the model genomes (2026-12-11).** 2,033 loci are now ERV-L, far more
+  than the 167 predicted, because the prediction only counted loci that already had a
+  wrong genus. Most came from loci that had no genus at all: 1,583 were
+  `unassigned_at_genus` (called *Retroviridae*, *Spumaretrovirinae* or
+  *Orthoretrovirinae*). The rest: 232 from Epsilonretrovirus, 91 from the foamy
+  genera, 72 from Gammaretrovirus, 32 from Betaretrovirus and 19 from Lentivirus.
+  `unassigned_at_genus` fell from 2,586 to 1,001; the foamy genera from 97 to 4. By
+  species (LTR-flanked + orphan): mouse 709 + 273, human 131 + 735, *Desmodus* 15 +
+  103, *Molossus* 1 + 49, *Antrozous* 2 + 15. Mouse loci sit at a median 97% identity
+  to MuERV-L. Human and bat loci sit at 72% and 34 to 40%, nearest MuERV-L
+  almost always (HERV-L and MuERV-L are 72% identical, so most human ERV-L loci are
+  as far from one as from the other, and the longer MuERV-L protein scores higher).
+  Locus coordinates, `n_segments` and structure are unchanged on every locus.
 - **Thin coverage.** Two pol sequences, both from Euarchontoglires, stand for a
   lineage that spans placental mammals. A bat ERV-L is distant from both, but still
   far closer to them than to the fish epsilonretroviruses. Whether it is close enough
