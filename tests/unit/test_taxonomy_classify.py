@@ -72,6 +72,41 @@ class TestRefMaps:
         assert axis == {"Lentivirus", "Gammaretrovirus"}
 
 
+class TestLocusIds:
+    """Ids are unique within a genome: each tier has its own letter (ADR-028)."""
+
+    @staticmethod
+    def _feats() -> list[dict[str, str]]:
+        return [
+            {
+                "seqname": "chr1",
+                "start": s,
+                "end": e,
+                "strand": "+",
+                "gene": "POL",
+                "parent": parent,
+                "label": "",
+            }
+            for s, e, parent in (("1", "9", "a"), ("20", "29", "b"))
+        ]
+
+    def test_ltr_flanked_ids_start_with_l(self) -> None:
+        assert [lc["id"] for lc in tcl.build_loci(self._feats())] == ["L0", "L1"]
+
+    def test_orphan_ids_start_with_o(self) -> None:
+        loci = tcl.build_loci(self._feats(), prefix=tcl.ID_PREFIX["orphan"])
+        assert [lc["id"] for lc in loci] == ["O0", "O1"]
+
+    def test_the_two_tiers_never_share_a_letter(self) -> None:
+        assert len(set(tcl.ID_PREFIX.values())) == len(tcl.ID_PREFIX)
+
+    def test_unknown_source_is_refused(self) -> None:
+        parser = tcl._build_arg_parser()
+        assert parser.parse_args(["x.gff3", "x.fna", "--source", "orphan"])
+        with pytest.raises(SystemExit):
+            parser.parse_args(["x.gff3", "x.fna", "--source", "orphans"])
+
+
 class TestBuildLoci:
     def test_features_group_by_parent(self) -> None:
         feats = [

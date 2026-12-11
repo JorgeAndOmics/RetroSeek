@@ -380,7 +380,8 @@ def solo_id(index: int) -> str:
 
     The two outputs describe the same records, so they must agree: without a
     common key there is no way to look up a track feature's row in the catalog.
-    Unique within a genome, like the classifier's ``L``-prefixed locus ids.
+    Unique within a genome, like the classifier's locus ids (``L`` for
+    LTR-flanked, ``O`` for orphan; ADR-028).
     """
     return f"S{index}"
 

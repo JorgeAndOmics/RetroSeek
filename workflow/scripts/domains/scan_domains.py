@@ -27,8 +27,8 @@
 # for reasons that have nothing to do with biology.
 #
 # Locus identity is `{seqname}|{parent}`, the natural key shared with the
-# classifier. The catalog's own `L{i}` ids are positional and must not be used to
-# join across processes.
+# classifier. The catalog's own ids (`L{i}`, `O{i}`) are positional and must not
+# be used to join across processes.
 # =============================================================================
 
 """Scan every catalogued locus, in both tiers, for Pfam domains by one procedure."""

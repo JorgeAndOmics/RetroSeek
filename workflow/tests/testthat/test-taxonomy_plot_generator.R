@@ -159,7 +159,7 @@ test_that("the catalog keeps the nearest virus and sorts by position (ADR-024)",
 test_that("the catalog keeps n_segments right after oversized (ADR-027)", {
   combined <- tribble(
     ~species, ~source,       ~seqname, ~start, ~end,   ~id,  ~oversized, ~n_segments,
-    "g1",     "orphan",      "chr1",   "1000", "9000", "L0", "False",    "3",
+    "g1",     "orphan",      "chr1",   "1000", "9000", "O0", "False",    "3",
     "g1",     "ltr-flanked", "chr2",   "1000", "9000", "L0", "False",    ""
   )
   out <- catalog_table(combined)
