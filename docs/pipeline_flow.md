@@ -131,7 +131,8 @@ flowchart TD
     subgraph REF ["Reference data (built once)"]
         PFH["pfam_hmm_downloader"]
         PFS["pfam_subset_builder<br/>curated domain subset"]
-        TREF["taxonomy_reference<br/>reference proteins, taxonomy, ERV classes"]
+        TREF["taxonomy_reference<br/>NCBI RefSeq proteins and taxonomy (network)"]
+        TCUR["taxonomy_reference_combined<br/>plus the curated ERV-L proteins, ERV classes"]
         TREFT["taxonomy_reference_trees<br/>per-gene placement trees"]
     end
 
@@ -160,7 +161,7 @@ flowchart TD
     TRK --> TOR
     TREFT --> TCL
     TREFT --> TOR
-    TREF --> TREFT
+    TREF --> TCUR --> TREFT
     TCL --> CATLG
     TOR --> CATLG
 

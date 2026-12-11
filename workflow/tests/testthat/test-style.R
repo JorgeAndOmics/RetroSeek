@@ -64,6 +64,14 @@ test_that("spumavirus genera share a shade family and never take a genus colour"
 })
 
 
+test_that("ERV-L has its own colour, apart from foamy viruses and tiers (ADR-029)", {
+  ervl <- taxon_colours("ERV-L")[["ERV-L"]]
+  taken <- c(unname(.GENUS_COLOUR), unname(.SPUMA_COLOUR), .SPUMA_SHADES,
+             unname(.TIER_COLOUR), .GREY_OTHER, .GREY_MID)
+  expect_false(ervl %in% taken)
+})
+
+
 test_that("unresolved and higher-rank calls are grey", {
   cols <- taxon_colours(c("unassigned_at_genus", "Orthoretrovirinae", "Other"))
   expect_true(all(cols %in% c(.GREY_OTHER, .GREY_MID)))

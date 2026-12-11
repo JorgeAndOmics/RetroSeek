@@ -255,9 +255,13 @@ def write_region_bed(loci: list[dict[str, Any]], bed: Path) -> None:
 
 # ---------------------------------------------------------------- search
 def build_db(faa: Path, db: Path) -> None:
-    """Build the protein BLAST database from `faa`, unless it already exists."""
-    if not db.with_suffix(".pin").exists():
-        run_tool([MAKEBLASTDB, "-in", str(faa), "-dbtype", "prot", "-out", str(db)])
+    """Build the protein BLAST database from `faa`, every run.
+
+    The workdir outlives a run, so a database kept from an earlier run can
+    predate a changed reference (ADR-029 found one from October, without ERV-L).
+    Building it from a few hundred proteins takes under a second.
+    """
+    run_tool([MAKEBLASTDB, "-in", str(faa), "-dbtype", "prot", "-out", str(db)])
 
 
 def search(query: Path, db: Path, out: Path, evalue: float, threads: int) -> None:
@@ -434,8 +438,10 @@ def _load_regions(fna: Path) -> dict[str, str]:
 
 
 def _ref_version(ref_dir: Path) -> str:
+    """A short fingerprint of the reference: its table and its sequences."""
     h = hashlib.md5()
-    h.update((ref_dir / "retro_reference.csv").read_bytes())
+    for name in ("retro_reference.csv", "retro_reference.faa"):
+        h.update((ref_dir / name).read_bytes())
     return h.hexdigest()[:12]
 
 
