@@ -134,6 +134,16 @@ rerun):
   changes the maximum-likelihood POL tree in 7 to 9 of 62 splits, and the placements
   move with it.
 
+**Measured after the rerun (2026-12-13, model genomes).** The catalog keeps all 26,619
+loci with the same coordinates and `n_segments`. The segment changes on 97 loci: 81
+between Beta and Gamma, 6 into or out of ERV-L, 5 from Gamma to `unassigned_at_genus`,
+3 from Alpha and 2 from Gamma to Epsilon. ERV-L loci: 2,033 before, 2,031 after (human 866 to 863, mouse 982 to
+983, the bats unchanged at 17, 118 and 50). The rerun matched the replay on all but 4
+loci. Their POL trees came from the same alignment, seed and thread count and reached
+the same log-likelihood, but differ in 2 of 62 splits: an exact tie that IQ-TREE broke
+differently. Three human orphans lost a Gamma placement there and went to LCA (called
+Epsilon or *Orthoretrovirinae*).
+
 **Consequences.**
 - ERV-L in human and bats is named after a mouse protein alone. That still works at
   genus level, because MuERV-L is young and intact and so stays close to the lineage's
