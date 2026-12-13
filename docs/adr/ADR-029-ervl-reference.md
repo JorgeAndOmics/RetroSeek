@@ -138,7 +138,19 @@ rerun):
 loci with the same coordinates and `n_segments`. The segment changes on 97 loci: 81
 between Beta and Gamma, 6 into or out of ERV-L, 5 from Gamma to `unassigned_at_genus`,
 3 from Alpha and 2 from Gamma to Epsilon. ERV-L loci: 2,033 before, 2,031 after (human 866 to 863, mouse 982 to
-983, the bats unchanged at 17, 118 and 50). The rerun matched the replay on all but 4
+983, the bats unchanged at 17, 118 and 50). Columns below the call move on more loci,
+mostly where the call itself stays the same:
+- `n_blastx_hits` changes on 1,479 loci. 1,281 are ERV-L loci that lost their HERV-L hit.
+  The rest shift by about one hit, because a smaller blastx database shifts e-values
+  near the cut-off.
+- `method` switches between placement and LCA on 783 loci (386 one way, 397 the other),
+  mostly in mouse Beta/Gamma. The genus is the same either way.
+- `confidence` changes on 3,371 loci, with a median shift of -0.01. It moves by more
+  than 0.05 on 1,091 loci, and by more than 0.2 on only 3.
+- `nearest_virus` changes on 259 loci: 17 from HERV-L to MuERV-L, most of the rest
+  among related gammaretroviruses.
+
+The rerun matched the replay on all but 4
 loci. Their POL trees came from the same alignment, seed and thread count and reached
 the same log-likelihood, but differ in 2 of 62 splits: an exact tie that IQ-TREE broke
 differently. Three human orphans lost a Gamma placement there and went to LCA (called
