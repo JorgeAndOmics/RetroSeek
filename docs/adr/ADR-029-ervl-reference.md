@@ -162,3 +162,8 @@ Epsilon or *Orthoretrovirinae*).
   ancestral sequence.
 - The Beta/Gamma sensitivity to the reference tree is a separate open issue: any future
   change to the POL reference will move those loci.
+- Four of the loci that left ERV-L are short human POL fragments (400 to 540 bp) whose
+  every blastx hit is MuERV-L. Their placement is nearly arbitrary: the weight is split
+  about equally over three neighbouring Gamma edges, on pendant branches of 7.5 to 15
+  substitutions per site, and the three thirds add up to Gamma at 1.0. Accepted as is
+  (2026-12-15); a guard against such placements is an open question.
