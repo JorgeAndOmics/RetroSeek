@@ -44,7 +44,7 @@ Option 3. The reference gains a curated part, committed in `data/config/`:
 |---|---|---|---|
 | `CAA73251.1` | MuERV-L Pro-Pol-dUTPase polyprotein, 1,182 aa | POL | GenBank Y12713, as annotated |
 | `CAA73250.1` | MuERV-L Gag polyprotein, 581 aa | GAG | GenBank Y12713, as annotated |
-| `X89211.1_pol` | HERV-L pol, 718 aa | POL | GenBank X89211: the authors' 8-part pseudo CDS join, translated (frame 1, standard code), its 3 stop codons written as X |
+| ~~`X89211.1_pol`~~ | HERV-L pol, 718 aa | POL | GenBank X89211: the authors' 8-part pseudo CDS join, translated (frame 1, standard code), its 3 stop codons written as X. **Removed 2026-12-13**, see the amendment below |
 
 GenBank holds little else: the other ERV-L entries are PCR fragments of about 100
 amino acids (mouse, human, elephants, sirenians, hyrax), many with stops, too short
@@ -104,3 +104,61 @@ for the placement trees. None is from a bat.
   step. Before, the NCBI rule only copied it when the whole reference was rebuilt.
 - More curated lineages can be added the same way: rows in the three curated files,
   from a source the validation does not use.
+
+## Amendment 2026-12-13: MuERV-L only, no experimental proteins
+
+**Decision.** The curated set holds only proteins as their authors deposited them in
+GenBank. `X89211.1_pol` is removed: it was our own translation of a pseudo CDS join, with
+stops written as X. A test (`test_the_committed_curated_set_holds_only_deposited_proteins`)
+now refuses any curated accession that is not a plain GenBank protein id, and any
+sequence with an X or a stop.
+
+**Why.** The HERV-L translation was weak evidence. It covered 59% of MuERV-L Pol (no
+protease, half of RNase H) and was 80 to 83% identical to the Dfam HERVL consensus,
+below MuERV-L's 87%. Human ERV-L loci were closer to MuERV-L even over the region both
+proteins share (median 72.8% vs 67.3%).
+
+**Alternatives measured and rejected.**
+- *A better primate protein.* No intact primate ERV-L Pol is deposited. NCBI's genome
+  annotation has full-length primate models, the best being orangutan XP_054412350.1.
+  They are frame-repaired (10 to 13 indels corrected, X at stops), so they are
+  experimental too. Human loci still preferred MuERV-L: 730 of 866 best hits.
+- *Human RT fragments.* CAA13575.1 and CAA13576.1 (109 aa) are the only human ERV-L
+  proteins deposited as intact ORFs. They were the nearest protein for 1 human locus.
+
+**Measured effect** (full classifier replay on the model genomes, both tiers, before the
+rerun):
+- ERV-L loci: 2,038 before, 2,036 after.
+- Human ERV-L loci: 867 before, 864 after.
+- About 100 of 26,695 calls change, almost all between Beta and Gamma. Removing one tip
+  changes the maximum-likelihood POL tree in 7 to 9 of 62 splits, and the placements
+  move with it.
+
+**Measured after the rerun (2026-12-13, model genomes).** The catalog keeps all 26,619
+loci with the same coordinates and `n_segments`. The segment changes on 97 loci: 81
+between Beta and Gamma, 6 into or out of ERV-L, 5 from Gamma to `unassigned_at_genus`,
+3 from Alpha and 2 from Gamma to Epsilon. ERV-L loci: 2,033 before, 2,031 after (human 866 to 863, mouse 982 to
+983, the bats unchanged at 17, 118 and 50). Columns below the call move on more loci,
+mostly where the call itself stays the same:
+- `n_blastx_hits` changes on 1,479 loci. 1,281 are ERV-L loci that lost their HERV-L hit.
+  The rest shift by about one hit, because a smaller blastx database shifts e-values
+  near the cut-off.
+- `method` switches between placement and LCA on 783 loci (386 one way, 397 the other),
+  mostly in mouse Beta/Gamma. The genus is the same either way.
+- `confidence` changes on 3,371 loci, with a median shift of -0.01. It moves by more
+  than 0.05 on 1,091 loci, and by more than 0.2 on only 3.
+- `nearest_virus` changes on 259 loci: 17 from HERV-L to MuERV-L, most of the rest
+  among related gammaretroviruses.
+
+The rerun matched the replay on all but 4
+loci. Their POL trees came from the same alignment, seed and thread count and reached
+the same log-likelihood, but differ in 2 of 62 splits: an exact tie that IQ-TREE broke
+differently. Three human orphans lost a Gamma placement there and went to LCA (called
+Epsilon or *Orthoretrovirinae*).
+
+**Consequences.**
+- ERV-L in human and bats is named after a mouse protein alone. That still works at
+  genus level, because MuERV-L is young and intact and so stays close to the lineage's
+  ancestral sequence.
+- The Beta/Gamma sensitivity to the reference tree is a separate open issue: any future
+  change to the POL reference will move those loci.

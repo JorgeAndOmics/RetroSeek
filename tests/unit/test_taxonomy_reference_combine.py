@@ -7,6 +7,7 @@ taxon ambiguous, and record where each part came from.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -198,3 +199,29 @@ def test_the_committed_curated_set_is_consistent() -> None:
     # ERV-L carries no gene of its own: a gene only one taxon has would call
     # that taxon on its own (auto_diagnostic in the classifier).
     assert {r["gene"] for r in rows} <= {"POL", "GAG"}
+
+
+def test_the_committed_curated_set_holds_only_deposited_proteins() -> None:
+    """No experimental proteins in the committed set (ADR-029 amendment, 2026-12-13).
+
+    Every curated protein is a GenBank protein as its authors deposited it, never a
+    translation we made or a frame-repaired model, whose stops show up as X.
+    """
+    config = Path(__file__).resolve().parents[2] / "data" / "config"
+    sequences = _fasta_sequences(config / "curated_reference.faa")
+    for accession, sequence in sequences.items():
+        # GenBank protein ids: three letters, then five digits (older) or seven.
+        assert re.fullmatch(r"[A-Z]{3}(\d{5}|\d{7})\.\d+", accession), accession
+        assert "X" not in sequence, accession
+        assert "*" not in sequence, accession
+
+
+def _fasta_sequences(path: Path) -> dict[str, str]:
+    sequences: dict[str, str] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith(">"):
+            name = line[1:].split()[0]
+            sequences[name] = ""
+        else:
+            sequences[name] += line.strip()
+    return sequences
